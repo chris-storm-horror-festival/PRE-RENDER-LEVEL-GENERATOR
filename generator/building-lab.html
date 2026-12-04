@@ -1047,8 +1047,11 @@ function buildBuilding(){
     $('geometryStatus').textContent='Geometrie: '+roofInfo.label+' · '+detectedFrames.length+' Öffnungen · '+(stairsInfo?stairsInfo.steps+' Stufen':'keine Treppe')+' · '+(awningInfo?'Markise ergänzt':'keine Markise')+' · '+sideMeshes.length+' Seiten-/Rücktexturen.';
     analysisInfo={
       widthMeters:width,heightMeters:height,depthMeters:depth,
-      geometryType:'extruded full facade volume with separate front photo-texture, rear face, side walls, plinth and roof details',
+      geometryType:'extruded multi-part volume with front/side/rear photo textures, foundation, roof, stairs and awning features',
       roofType:roofInfo.type,roofRiseRatio:roofInfo.rise,detectedOpenings:detectedFrames,
+      stairs:stairsInfo,awning:awningInfo,
+      sideViews:Object.fromEntries(Object.entries(auxiliaryViews).filter(([k,v])=>!!v).map(([k,v])=>[k,{fileName:v.fileName,bounds:v.bounds,foregroundRatio:v.foregroundRatio,aiFeatures:v.aiFeatures||[]} ])),
+      aiModel:AI_MODEL_ID,aiSemanticFront:aiSemanticViews.front?.features?.map(f=>({label:f.label,confidence:f.confidence,bounds:f.bounds}))||[],
       meshParts:meshNames,contourPoints:contour.length,textureSize:'512x512',textureFormat:'webp',
       backgroundColor:bgColor,tolerance:Number($('tolerance').value),
       method:'Border-connected background segmentation, largest component, contour tracing and shallow full-volume extrusion with heuristic facade details.'
