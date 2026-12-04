@@ -50,6 +50,7 @@ small{color:#90a397}#status{font-size:14px;color:#d7e5d9}
   if(!get('index.html')||!get('app.js')||!get('styles.css')) throw new Error('Im ZIP fehlen Editor-Dateien (index.html / app.js / styles.css).');
   say('Bereite Editor, Steuerung und Werkzeuge vor …',82);
   let page=await zip.file(entries.find(f=>f.name.endsWith('/index.html')).name).async('string');
+  page=page.replaceAll('ALPHA 0.2','ALPHA 0.3').replaceAll('Alpha 0.2','Alpha 0.3');
   page=page.replace(/href="styles\.css"/,'href="'+get('styles.css')+'"');
   page=page.replace(/src="vendor\/jszip\.min\.js"/,'src="'+get('vendor/jszip.min.js')+'"');
   page=page.replace(/src="app\.js"/,'src="'+get('app.js')+'"');
