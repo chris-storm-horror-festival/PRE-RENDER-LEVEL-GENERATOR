@@ -82,7 +82,7 @@ small{color:#90a397}#status{font-size:14px;color:#d7e5d9}
   app+='\n;\n'+await modelToolsResponse.text();
   const buildingLauncherResponse=await fetch(new URL('building-launcher.js?v=0.2',location.href),{cache:'no-store'});
   if(!buildingLauncherResponse.ok) throw new Error('Gebäudegenerator-Schaltfläche konnte nicht geladen werden ('+buildingLauncherResponse.status+').');
-  app+='\n;\nwindow.__SECRET_TALES_BUILDING_LAB_URL='+JSON.stringify(new URL('building-lab.html?v=0.2',location.href).href)+';\n'+await buildingLauncherResponse.text();
+  app+='\n;\nwindow.__SECRET_TALES_BUILDING_LAB_URL='+JSON.stringify(new URL('building-lab.html?v=0.3',location.href).href)+';\n'+await buildingLauncherResponse.text();
 
   const appBlob=URL.createObjectURL(new Blob([app],{type:'text/javascript'}));
   page=page.replace('src="'+get('app.js')+'"','src="'+appBlob+'"');
