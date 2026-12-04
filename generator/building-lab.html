@@ -567,23 +567,6 @@ function buildAIBuildingMask(segments,targetW,targetH){
   let largestCount=0;for(const value of largest)largestCount+=value;
   return largestCount/(targetW*targetH)>.01?largest:null;
 }
-async function runSemanticViewAnalysis(image,targetW,targetH,viewName){
-  const segmenter=await getBuildingSegmenter();
-  const raw=await segmenter(image);
-  const known=new Set(['building','house','wall','windowpane','door','stairs','stairway','step','awning','canopy','staircase']);
-  const features=[];
-  for(const segment of raw||[]){
-    const label=String(segment.label||'').trim().toLowerCase();
-    if(!known.has(label))continue;
-    const bounds=getRawMaskBounds(segment.mask,targetW,targetH);
-    if(!bounds)continue;
-    const confidence=segment.score!==null&&segment.score!==undefined&&Number.isFinite(Number(segment.score))?Number(segment.score):.72;
-    const minimumArea=Math.max(20,targetW*targetH*.00012);
-    if(bounds.area<minimumArea)continue;
-    features.push({label,confidence,bounds,area:bounds.area});
-  }
-  return{view:viewName,features,model:AI_MODEL_ID,analyzedAt:new Date().toISOString()};
-}
 function applySemanticFrontResults(){
   const result=aiSemanticViews.front;if(!result?.features?.length)return;
   const matching=labels=>result.features.filter(f=>labels.includes(f.label)).sort((a,b)=>b.area-a.area);
