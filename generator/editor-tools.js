@@ -347,7 +347,8 @@
   async function generateSelectedModel(withTexture){
     const region=selectedModelRegion();
     if(!region){modelStatus('Bitte zuerst eine Markierung auswählen.');return;}
-    if(!state.imageFile){modelStatus('Bitte zuerst das Raumfoto laden.');return;}
+    if(withTexture&&!state.imageFile){modelStatus('Für eine Foto-Textur bitte zuerst das Raumfoto laden. Ein graues 3D-Objekt kann auch ohne Bild generiert werden.');return;}
+    if(!Array.isArray(region.points)||region.points.length<3){modelStatus('Diese Markierung braucht mindestens drei Eckpunkte.');return;}
     try{
       $('generateSelectedRegion3D').disabled=true;$('generateSelectedRegionTexture').disabled=true;
       room3D.map=makeFloorMap();
@@ -365,7 +366,9 @@
         region.generated3D.textureCrop=texture.crop;region.generated3D.texturePixelSize=texture.pixelSize;
         region.generated3D.textureGeneratedAt=texture.generatedAt;region.generated3D.textureSource=texture.sourceImage;
       }
-      await refreshObjectPreview();renderRegions();showRegionEditor();
+      try{await refreshObjectPreview();}
+      catch(previewError){console.error('Object preview failed after geometry metadata was saved',previewError);modelStatus('3D-Daten wurden gespeichert, aber die Vorschau konnte nicht starten: '+previewError.message);}
+      renderRegions();showRegionEditor();
       modelStatus(withTexture?'3D-Objekt erstellt · Originalfoto ist maskiert und auf die Vorderseite gelegt.':'3D-Objekt erstellt · graues Proxy-Modell. Textur kannst du separat auflegen.');
       setStatus('Einzelobjekt generiert · '+region.name);
     }catch(error){console.error(error);modelStatus('Generierung fehlgeschlagen: '+error.message);}
