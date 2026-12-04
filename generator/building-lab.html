@@ -767,6 +767,71 @@ function addOpeningDetails(group,width,height,depth){
   }
   return frames;
 }
+function addAuxiliaryViewPlane(group,slot,width,height,depth){
+  const view=auxiliaryViews[slot];if(!view)return null;
+  const texture=new THREE.CanvasTexture(view.canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.needsUpdate=true;
+  const geometry=new THREE.PlaneGeometry(slot==='rear'?width:depth,height);
+  let x=width/2,y=height/2,z=depth/2;
+  if(slot==='left'){geometry.rotateY(-Math.PI/2);x=-.025;}
+  else if(slot==='right'){geometry.rotateY(Math.PI/2);x=width+.025;}
+  else{geometry.rotateY(Math.PI);z=-.025;}
+  const material=new THREE.MeshBasicMaterial({map:texture,transparent:true,alphaTest:.02,side:THREE.DoubleSide,depthWrite:false});
+  const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x,y,z);
+  mesh.name='Building_'+slot+'_Photo_Texture';mesh.userData.role='side_'+slot;mesh.renderOrder=4;group.add(mesh);
+  return mesh;
+}
+function addStairDetails(group,width,height,depth){
+  if(!$('detectStairs').checked||!stairCandidate)return null;
+  const facadeW=Math.max(1,bounds.maxX-bounds.minX);
+  const stairWidth=Math.max(.85,Math.min(width*.48,width*stairCandidate.width/facadeW));
+  const count=Math.max(3,Math.min(5,stairCandidate.edgeCount));
+  const stepHeight=Math.max(.11,Math.min(.19,height*.055));
+  const treadDepth=Math.max(.24,Math.min(.42,1.35/count));
+  const run=treadDepth*count;
+  const centerX=(stairCandidate.centerX-bounds.minX)/facadeW*width;
+  const material=new THREE.MeshStandardMaterial({color:0x858d87,roughness:.94});
+  const stepGroup=new THREE.Group();stepGroup.name='Detected_Entrance_Stairs';
+  for(let i=0;i<count;i++){
+    const step=new THREE.Mesh(new THREE.BoxGeometry(stairWidth,stepHeight,treadDepth),material);
+    step.position.set(centerX,(i+.5)*stepHeight,depth+run-(i+.5)*treadDepth);
+    step.name='Stair_Step_'+(i+1);step.userData.role='stairs';step.castShadow=true;step.receiveShadow=true;
+    stepGroup.add(step);
+  }
+  const cheekMat=new THREE.MeshStandardMaterial({color:0x656d66,roughness:1});
+  for(const sign of [-1,1]){
+    const cheek=new THREE.Mesh(new THREE.BoxGeometry(.09,stepHeight*count,run),cheekMat);
+    cheek.position.set(centerX+sign*(stairWidth/2+.035),stepHeight*count/2,depth+run/2);
+    cheek.name='Stair_Cheek_'+sign;cheek.userData.role='stairs';stepGroup.add(cheek);
+  }
+  group.add(stepGroup);return{steps:count,width:stairWidth,run,confidence:stairCandidate.confidence};
+}
+function addAwningDetails(group,width,height,depth){
+  if(!$('detectAwnings').checked||!awningCandidate)return null;
+  const facadeW=Math.max(1,bounds.maxX-bounds.minX);
+  const awningWidth=Math.max(1,Math.min(width*.9,width*awningCandidate.width/facadeW));
+  const centerX=width/2;
+  const y=(bounds.maxY-awningCandidate.y)/Math.max(1,bounds.maxY-bounds.minY)*height;
+  const projection=Math.max(.45,Math.min(1.05,awningCandidate.projection));
+  const canopyThickness=.10,frontZ=depth+projection/2;
+  const baseMat=new THREE.MeshStandardMaterial({color:0x66766a,roughness:.82,side:THREE.DoubleSide});
+  const canopy=new THREE.Mesh(new THREE.BoxGeometry(awningWidth,canopyThickness,projection),baseMat);
+  canopy.position.set(centerX,y,frontZ);canopy.rotation.x=-.055;
+  canopy.name='Detected_Awning_Canopy';canopy.userData.role='awning';canopy.castShadow=true;group.add(canopy);
+  const stripeCount=6,stripeW=awningWidth/stripeCount;
+  for(let i=0;i<stripeCount;i++){
+    const stripe=new THREE.Mesh(new THREE.BoxGeometry(stripeW*.96,.018,projection*.98),
+      new THREE.MeshStandardMaterial({color:i%2?0xd1d3c4:0x657a68,roughness:.86}));
+    stripe.position.set(centerX-awningWidth/2+(i+.5)*stripeW,y+canopyThickness*.52,frontZ);
+    stripe.name='Awning_Stripe_'+(i+1);stripe.userData.role='awning';group.add(stripe);
+  }
+  const supportMat=new THREE.MeshStandardMaterial({color:0x454c47,roughness:.9});
+  for(const side of [-1,1]){
+    const support=new THREE.Mesh(new THREE.BoxGeometry(.055,.055,projection*.86),supportMat);
+    support.position.set(centerX+side*(awningWidth/2-.07),y-.12,frontZ-.02);
+    support.rotation.x=.18;support.name='Awning_Support_'+side;support.userData.role='awning';group.add(support);
+  }
+  return{width:awningWidth,projection,y,confidence:awningCandidate.confidence};
+}
 function applyBuildingDisplayMode(){
   if(!buildingGroup)return;
   buildingGroup.traverse(object=>{
@@ -794,6 +859,9 @@ function buildBuilding(){
     const roofInfo=analyzeRoofProfile();
     if($('addRoof').checked)addRoofDetails(group,width,height,depth,roofInfo);
     const detectedFrames=$('detectOpenings').checked?addOpeningDetails(group,width,height,depth):[];
+    const sideMeshes=['left','right','rear'].map(slot=>addAuxiliaryViewPlane(group,slot,width,height,depth)).filter(Boolean);
+    const stairsInfo=addStairDetails(group,width,height,depth);
+    const awningInfo=addAwningDetails(group,width,height,depth);
     disposeBuilding();buildingGroup=group;buildingMesh=shell;scene.add(group);
     solidMode=false;applyBuildingDisplayMode();
     const max=Math.max(width,height,depth,1);
@@ -803,8 +871,8 @@ function buildBuilding(){
     generatedTexture=textureCanvas;
     $('solidBtn').disabled=false;$('exportBtn').disabled=false;$('webpBtn').disabled=false;
     const meshNames=[];group.traverse(o=>{if(o.isMesh)meshNames.push(o.name||o.userData.role||'mesh');});
-    setStatus('modelStatus','3D-Gebäude erstellt: '+meshNames.length+' Einzelteile · '+width.toFixed(2)+' m breit × '+height.toFixed(2)+' m hoch × '+depth.toFixed(2)+' m tief. Vorderfassade texturiert, Seiten/Rückseite als Volumen, Sockel und Dachdetails erstellt.','good');
-    $('geometryStatus').textContent='Geometrie-Analyse: '+(roofInfo.label)+' · '+detectedFrames.length+' Öffnungsdetails · '+meshNames.length+' Meshes.';
+    setStatus('modelStatus','3D-Gebäude erstellt: '+meshNames.length+' Meshes · '+width.toFixed(2)+' × '+height.toFixed(2)+' × '+depth.toFixed(2)+' m. Front, Volumen, Sockel, Dach'+(stairsInfo?' · '+stairsInfo.steps+' Treppenstufen':'')+(awningInfo?' · Markise':'')+' und '+sideMeshes.length+' zusätzliche Ansichten.','good');
+    $('geometryStatus').textContent='Geometrie: '+roofInfo.label+' · '+detectedFrames.length+' Öffnungen · '+(stairsInfo?stairsInfo.steps+' Stufen':'keine Treppe')+' · '+(awningInfo?'Markise ergänzt':'keine Markise')+' · '+sideMeshes.length+' Seiten-/Rücktexturen.';
     analysisInfo={
       widthMeters:width,heightMeters:height,depthMeters:depth,
       geometryType:'extruded full facade volume with separate front photo-texture, rear face, side walls, plinth and roof details',
