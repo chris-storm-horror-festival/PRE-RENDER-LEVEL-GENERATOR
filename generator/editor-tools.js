@@ -374,6 +374,7 @@
 
   // Insert the individually generated photo-textured meshes into the room build.
   const originalAddFloor=addFloor,originalAddWall=addWall,originalAddObject=addObject,originalAddCeiling=addCeiling;
+  const originalAddStairs=addStairs,originalAddPoint=addPoint;
   function addGeneratedMeshToRoom(THREE,group,region){
     const mesh=buildIndividualMesh(THREE,region,{solid:room3D.solid});
     mesh.userData.sourceId=region.id;mesh.userData.generatedIndividually=true;group.add(mesh);return mesh;
@@ -382,6 +383,8 @@
   addCeiling=function(THREE,group,r){return r.generated3D?.generated?addGeneratedMeshToRoom(THREE,group,r):originalAddCeiling(THREE,group,r);};
   addWall=function(THREE,group,r,type){return r.generated3D?.generated?addGeneratedMeshToRoom(THREE,group,r):originalAddWall(THREE,group,r,type);};
   addObject=function(THREE,group,r,type){return r.generated3D?.generated?addGeneratedMeshToRoom(THREE,group,r):originalAddObject(THREE,group,r,type);};
+  addStairs=function(THREE,group,r){return r.generated3D?.generated?addGeneratedMeshToRoom(THREE,group,r):originalAddStairs(THREE,group,r);};
+  addPoint=function(THREE,group,r,type){return r.generated3D?.generated?addGeneratedMeshToRoom(THREE,group,r):originalAddPoint(THREE,group,r,type);};
 
   // Blender room export: one material and one PNG texture per generated region.
   exportCompleteRoom=async function(){
