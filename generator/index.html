@@ -77,7 +77,7 @@ small{color:#90a397}#status{font-size:14px;color:#d7e5d9}
   const patchResponse=await fetch(new URL('patches.js?v=0.4.2',location.href),{cache:'no-store'});
   if(!patchResponse.ok) throw new Error('Editor-Werkzeuge konnten nicht geladen werden ('+patchResponse.status+').');
   app+='\n;\n'+await patchResponse.text();
-  const modelToolsResponse=await fetch(new URL('editor-tools.js?v=0.6',location.href),{cache:'no-store'});
+  const modelToolsResponse=await fetch(new URL('editor-tools.js?v=0.6.1',location.href),{cache:'no-store'});
   if(!modelToolsResponse.ok) throw new Error('3D-Einzelobjekt-Werkzeuge konnten nicht geladen werden ('+modelToolsResponse.status+').');
   app+='\n;\n'+await modelToolsResponse.text();
   const buildingLauncherResponse=await fetch(new URL('building-launcher.js?v=0.2',location.href),{cache:'no-store'});
