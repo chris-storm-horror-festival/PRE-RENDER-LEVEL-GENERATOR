@@ -5,7 +5,7 @@
   button.id = 'secretTalesBuildingLabButton';
   button.type = 'button';
   button.textContent = '▧ KI-GEBÄUDE STUDIO';
-  button.title = 'Separaten Low-Poly-Gebäudegenerator öffnen';
+  button.title = 'Meshy AI PS1 Gebäudestudio öffnen';
   button.style.cssText = [
     'appearance:none',
     'border:1px solid #a6d574',
@@ -24,9 +24,9 @@
   button.addEventListener('mouseenter', () => { button.style.background = '#b7e183'; });
   button.addEventListener('mouseleave', () => { button.style.background = '#a6d574'; });
   button.addEventListener('click', () => {
-    const target = window.__SECRET_TALES_BUILDING_LAB_URL;
+    const target = window.__SECRET_TALES_AI_BUILDING_STUDIO_URL;
     if (!target) {
-      setStatus('Gebäudegenerator-URL fehlt. Bitte Seite neu laden.');
+      setStatus('AI-Studio-URL fehlt. Bitte Seite neu laden.');
       return;
     }
     const opened = window.open(target, 'SecretTalesBuildingLab', 'popup=yes,width=1500,height=1000,resizable=yes,scrollbars=yes');
