@@ -1120,18 +1120,25 @@ async function exportBuilding(){
     const webp=await createWebpBlob(),zip=new JSZip();
     const obj=buildObj();
     zip.file('Blender/LowPoly-Building.obj',obj);
-    zip.file('Blender/building.mtl',
-      'newmtl Building_Front\nKa 0.2 0.2 0.2\nKd 1 1 1\nKs 0.04 0.04 0.04\nillum 2\nmap_Kd building-texture-512x512.webp\nmap_d building-texture-512x512.webp\n\n'+
-      'newmtl Building_Structure\nKa 0.16 0.16 0.16\nKd 0.52 0.55 0.52\nKs 0.03 0.03 0.03\nillum 2\n\n'+
-      'newmtl Building_Roof\nKa 0.12 0.12 0.12\nKd 0.28 0.31 0.29\nKs 0.02 0.02 0.02\nillum 2\n\n'+
-      'newmtl Building_Foundation\nKa 0.14 0.14 0.14\nKd 0.4 0.43 0.41\nillum 2\n\n'+
-      'newmtl Building_Glass\nKa 0.08 0.1 0.11\nKd 0.25 0.34 0.38\nillum 2\n\n'+
-      'newmtl Building_Window_Frame\nKa 0.09 0.09 0.09\nKd 0.2 0.23 0.21\nillum 2\n\n'+
-      'newmtl Building_Side_Left\nKa 0.2 0.2 0.2\nKd 1 1 1\nillum 2\nmap_Kd side-left-texture-512x512.webp\nmap_d side-left-texture-512x512.webp\n\n'+
-      'newmtl Building_Side_Right\nKa 0.2 0.2 0.2\nKd 1 1 1\nillum 2\nmap_Kd side-right-texture-512x512.webp\nmap_d side-right-texture-512x512.webp\n\n'+
-      'newmtl Building_Side_Rear\nKa 0.2 0.2 0.2\nKd 1 1 1\nillum 2\nmap_Kd rear-texture-512x512.webp\nmap_d rear-texture-512x512.webp\n\n'+
-      'newmtl Building_Stairs\nKa 0.15 0.15 0.15\nKd 0.5 0.53 0.5\nillum 2\n\n'+
-      'newmtl Building_Awning\nKa 0.15 0.15 0.15\nKd 0.45 0.5 0.46\nillum 2\n');
+    const mtlLines=[
+      'newmtl Building_Front\nKa 0.2 0.2 0.2\nKd 1 1 1\nKs 0.04 0.04 0.04\nillum 2\nmap_Kd building-texture-512x512.webp\nmap_d building-texture-512x512.webp\n',
+      'newmtl Building_Structure\nKa 0.16 0.16 0.16\nKd 0.52 0.55 0.52\nKs 0.03 0.03 0.03\nillum 2\n',
+      'newmtl Building_Roof\nKa 0.12 0.12 0.12\nKd 0.28 0.31 0.29\nKs 0.02 0.02 0.02\nillum 2\n',
+      'newmtl Building_Foundation\nKa 0.14 0.14 0.14\nKd 0.4 0.43 0.41\nillum 2\n',
+      'newmtl Building_Glass\nKa 0.08 0.1 0.11\nKd 0.25 0.34 0.38\nillum 2\n',
+      'newmtl Building_Window_Frame\nKa 0.09 0.09 0.09\nKd 0.2 0.23 0.21\nillum 2\n',
+      'newmtl Building_Stairs\nKa 0.15 0.15 0.15\nKd 0.5 0.53 0.5\nillum 2\n',
+      'newmtl Building_Awning\nKa 0.15 0.15 0.15\nKd 0.45 0.5 0.46\nillum 2\n'
+    ];
+    const sideMaterials={
+      left:['Building_Side_Left','side-left-texture-512x512.webp'],
+      right:['Building_Side_Right','side-right-texture-512x512.webp'],
+      rear:['Building_Side_Rear','rear-texture-512x512.webp']
+    };
+    for(const slot of ['left','right','rear']){
+      if(auxiliaryViews[slot])mtlLines.push('newmtl '+sideMaterials[slot][0]+'\nKa 0.2 0.2 0.2\nKd 1 1 1\nillum 2\nmap_Kd '+sideMaterials[slot][1]+'\nmap_d '+sideMaterials[slot][1]+'\n');
+    }
+    zip.file('Blender/building.mtl',mtlLines.join('\n'));
     zip.file('Blender/building-texture-512x512.webp',webp);
     const sideTextureNames={left:'side-left-texture-512x512.webp',right:'side-right-texture-512x512.webp',rear:'rear-texture-512x512.webp'};
     for(const slot of ['left','right','rear']){
