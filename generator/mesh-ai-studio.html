@@ -55,7 +55,7 @@ main{width:min(1480px,100%);margin:0 auto;padding:18px}.intro{display:flex;align
      <details class="config">
       <summary>API-Verbindung einrichten</summary>
       <p class="hint">Hier gehört nur die URL deines Cloudflare-Workers hinein – niemals dein Meshy-API-Key.</p>
-      <div class="config-row"><input id="apiUrl" type="url" placeholder="https://secret-tales-meshy-proxy.DEIN-KONTO.workers.dev"><button id="saveApiBtn" class="small-btn">SPEICHERN</button></div>
+      <div class="config-row"><input id="apiUrl" type="url" placeholder="https://secret-tales-meshy-proxy.DEIN-KONTO.workers.dev"><button id="saveApiBtn" class="small-btn">SPEICHERN</button></div><div class="config-row"><input id="accessCode" type="password" autocomplete="off" placeholder="Studio-Zugangscode"><span class="hint" style="align-self:center">geschützt</span></div>
       <div class="row"><button id="testApiBtn" class="small-btn">VERBINDUNG TESTEN</button><a class="file-button" href="https://github.com/chris-storm-horror-festival/PRE-RENDER-LEVEL-GENERATOR#meshy-ai-proxy-einrichten" target="_blank" rel="noopener">SETUP-ANLEITUNG</a></div>
       <div id="apiStatus" class="hint">Proxy-URL noch nicht hinterlegt.</div>
      </details>
@@ -143,7 +143,9 @@ function apiBase(){
 }
 async function api(path,body=null){
  const base=apiBase();
- const options=body===null?{method:'GET'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
+ const accessCode=$('accessCode').value||localStorage.getItem('secretTalesMeshyAccessCode')||'';
+ const headers={'X-Studio-Access-Code':accessCode};
+ const options=body===null?{method:'GET',headers}:{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body)};
  const response=await fetch(base+path,options);
  let data={}; try{data=await response.json()}catch{}
  if(!response.ok) throw new Error(data.error||data.message||('Proxy-Fehler '+response.status));
@@ -189,10 +191,11 @@ $('polyCount').addEventListener('input',e=>{$('polyOut').textContent=Number(e.ta
 
 const storedApi=localStorage.getItem('secretTalesMeshyProxyUrl');
 if(storedApi){$('apiUrl').value=storedApi;$('apiStatus').textContent='Proxy-URL gespeichert.'}
+ const storedCode=localStorage.getItem('secretTalesMeshyAccessCode');if(storedCode)$('accessCode').value=storedCode;
 $('saveApiBtn').addEventListener('click',()=>{
  const v=$('apiUrl').value.trim().replace(/\/+$/,'');
  if(v&&!/^https:\/\//i.test(v)){$('apiStatus').textContent='Bitte eine gültige HTTPS-URL eintragen.';return}
- localStorage.setItem('secretTalesMeshyProxyUrl',v);$('apiUrl').value=v;$('apiStatus').textContent=v?'Proxy-URL lokal gespeichert.':'Proxy-URL entfernt.';
+ localStorage.setItem('secretTalesMeshyProxyUrl',v);localStorage.setItem('secretTalesMeshyAccessCode',$('accessCode').value);$('apiUrl').value=v;$('apiStatus').textContent=v?'Proxy-URL und Zugangscode lokal gespeichert.':'Proxy-URL entfernt.';
 });
 $('testApiBtn').addEventListener('click',async()=>{
  $('apiStatus').textContent='Prüfe Verbindung …';
