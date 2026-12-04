@@ -16,7 +16,7 @@ small{color:#90a397}#status{font-size:14px;color:#d7e5d9}
 </head>
 <body><main>
 <h1>SECRET TALES<br>PSX PRE-RENDER GENERATOR</h1>
-<p>Der Editor wird aus dem GitHub-Upload geladen. Alpha 0.5.1 ergänzt Punkt- und Eckpunktbearbeitung, korrigierte Tank-Steuerung und Tastatur-Shortcuts.</p>
+<p>Der Editor wird aus dem GitHub-Upload geladen. Alpha 0.7 ergänzt die 3D-Einzelobjekt-Generierung, stabilere Textur-Erstellung und den separaten Low-Poly-Gebäudegenerator.</p>
 <div class="progress"><div class="bar" id="bar"></div></div>
 <div id="status">Lade Generator-Paket …</div>
 <p><small>Alpha 0.5.1 · Mac / iPhone / iPad · Für die KI-Segmentierung ist beim ersten Einsatz eine Internetverbindung erforderlich.</small></p>
@@ -50,7 +50,7 @@ small{color:#90a397}#status{font-size:14px;color:#d7e5d9}
   if(!get('index.html')||!get('app.js')||!get('styles.css')) throw new Error('Im ZIP fehlen Editor-Dateien (index.html / app.js / styles.css).');
   say('Bereite Editor, Steuerung und Werkzeuge vor …',82);
   let page=await zip.file(entries.find(f=>f.name.endsWith('/index.html')).name).async('string');
-  page=page.replaceAll('ALPHA 0.2','ALPHA 0.6').replaceAll('Alpha 0.2','Alpha 0.5.1');
+  page=page.replaceAll('ALPHA 0.2','ALPHA 0.7').replaceAll('Alpha 0.2','Alpha 0.5.1');
   page=page.replace(/href="styles\.css"/,'href="'+get('styles.css')+'"');
   page=page.replace(/src="vendor\/jszip\.min\.js"/,'src="'+get('vendor/jszip.min.js')+'"');
   page=page.replace(/src="app\.js"/,'src="'+get('app.js')+'"');
@@ -74,13 +74,13 @@ small{color:#90a397}#status{font-size:14px;color:#d7e5d9}
   app=app.replace(oldClose,"  if(k==='escape')setTestMode(false);\n},true);\nwindow.addEventListener('keyup',e=>{");
 
   // Append tools in the same module scope as the existing editor state and rendering functions.
-  const patchResponse=await fetch(new URL('patches.js?v=0.4.1',location.href),{cache:'no-store'});
+  const patchResponse=await fetch(new URL('patches.js?v=0.4.2',location.href),{cache:'no-store'});
   if(!patchResponse.ok) throw new Error('Editor-Werkzeuge konnten nicht geladen werden ('+patchResponse.status+').');
   app+='\n;\n'+await patchResponse.text();
-  const modelToolsResponse=await fetch(new URL('editor-tools.js?v=0.5.1',location.href),{cache:'no-store'});
+  const modelToolsResponse=await fetch(new URL('editor-tools.js?v=0.6',location.href),{cache:'no-store'});
   if(!modelToolsResponse.ok) throw new Error('3D-Einzelobjekt-Werkzeuge konnten nicht geladen werden ('+modelToolsResponse.status+').');
   app+='\n;\n'+await modelToolsResponse.text();
-  const buildingLauncherResponse=await fetch(new URL('building-launcher.js?v=0.1.2',location.href),{cache:'no-store'});
+  const buildingLauncherResponse=await fetch(new URL('building-launcher.js?v=0.2',location.href),{cache:'no-store'});
   if(!buildingLauncherResponse.ok) throw new Error('Gebäudegenerator-Schaltfläche konnte nicht geladen werden ('+buildingLauncherResponse.status+').');
   app+='\n;\nwindow.__SECRET_TALES_BUILDING_LAB_URL='+JSON.stringify(new URL('building-lab.html',location.href).href)+';\n'+await buildingLauncherResponse.text();
 
