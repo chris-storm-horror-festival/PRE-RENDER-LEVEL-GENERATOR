@@ -503,7 +503,7 @@ function createTexture(){
   const cropW=bounds.maxX-bounds.minX+1,cropH=bounds.maxY-bounds.minY+1;
   if(cropW<2||cropH<2)throw new Error('Die erkannte Gebäudefläche ist zu klein.');
   textureCtx.clearRect(0,0,TEXTURE_SIZE,TEXTURE_SIZE);
-  const scale=Math.min(TEXTURE_SIZE-32/cropW,TEXTURE_SIZE-32/cropH),drawW=cropW*scale,drawH=cropH*scale;
+  const scale=Math.min((TEXTURE_SIZE-32)/cropW,(TEXTURE_SIZE-32)/cropH),drawW=cropW*scale,drawH=cropH*scale;
   const offsetX=(TEXTURE_SIZE-drawW)/2,offsetY=(TEXTURE_SIZE-drawH)/2;
   const sourceCrop=document.createElement('canvas');sourceCrop.width=TEXTURE_SIZE;sourceCrop.height=TEXTURE_SIZE;
   const sctx=sourceCrop.getContext('2d');
