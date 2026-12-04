@@ -483,6 +483,7 @@ function analyzeBuilding(showMessage=true){
   openingCandidates=detectFacadeOpenings();
   stairCandidate=detectStairCandidate();
   awningCandidate=detectAwningCandidate();
+  applySemanticFrontResults();
   const roofInfo=analyzeRoofProfile();
   const detailText=[
     roofInfo.label,
@@ -550,7 +551,7 @@ async function runSemanticViewAnalysis(image,targetW,targetH,viewName){
     if(!known.has(label))continue;
     const bounds=getRawMaskBounds(segment.mask,targetW,targetH);
     if(!bounds)continue;
-    const confidence=Number.isFinite(Number(segment.score))?Number(segment.score):.72;
+    const confidence=segment.score!==null&&segment.score!==undefined&&Number.isFinite(Number(segment.score))?Number(segment.score):.72;
     const minimumArea=Math.max(20,targetW*targetH*.00012);
     if(bounds.area<minimumArea)continue;
     features.push({label,confidence,bounds,area:bounds.area});
