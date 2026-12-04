@@ -463,8 +463,19 @@ function analyzeBuilding(showMessage=true){
   $('metricPoints').textContent=String(contour.length);
   $('metricArea').textContent=(ratio*100).toFixed(1)+'%';
   $('generateBtn').disabled=false;
+  openingCandidates=detectFacadeOpenings();
+  stairCandidate=detectStairCandidate();
+  awningCandidate=detectAwningCandidate();
+  const roofInfo=analyzeRoofProfile();
+  const detailText=[
+    roofInfo.label,
+    stairCandidate?'Treppenkandidat ('+stairCandidate.edgeCount+' Stufenkanten)':'keine sichere Treppenkontur',
+    awningCandidate?'Markisen-/Vordachkandidat ('+Math.round(awningCandidate.confidence*100)+'%)':'keine sichere Markise',
+    openingCandidates.length+' Öffnungskandidaten'
+  ].join(' · ');
   const backgroundText='Hintergrund erkannt: RGB '+Math.round(bgColor.r)+', '+Math.round(bgColor.g)+', '+Math.round(bgColor.b)+'. ';
-  setStatus('analysisStatus',backgroundText+'Silhouette gefunden: '+contour.length+' Konturpunkte. Die erkannte Außenform wird als flaches Fassaden-Modell aufgebaut.','good');
+  setStatus('analysisStatus',backgroundText+'Silhouette gefunden: '+contour.length+' Konturpunkte. '+detailText+'.','good');
+  $('geometryStatus').textContent='Analyse: '+detailText+'.';
   drawPreview();return true;
 }
 $('autoBgBtn').addEventListener('click',()=>{manualBackground=false;updateBgFromBorder();analyzeBuilding();});
@@ -491,13 +502,13 @@ function createTexture(){
   if(!foregroundMask||!bounds||!contour.length)throw new Error('Zuerst eine Gebäudesilhouette analysieren.');
   const cropW=bounds.maxX-bounds.minX+1,cropH=bounds.maxY-bounds.minY+1;
   if(cropW<2||cropH<2)throw new Error('Die erkannte Gebäudefläche ist zu klein.');
-  textureCtx.clearRect(0,0,128,128);
-  const scale=Math.min(120/cropW,120/cropH),drawW=cropW*scale,drawH=cropH*scale;
-  const offsetX=(128-drawW)/2,offsetY=(128-drawH)/2;
-  const sourceCrop=document.createElement('canvas');sourceCrop.width=128;sourceCrop.height=128;
+  textureCtx.clearRect(0,0,TEXTURE_SIZE,TEXTURE_SIZE);
+  const scale=Math.min(TEXTURE_SIZE-32/cropW,TEXTURE_SIZE-32/cropH),drawW=cropW*scale,drawH=cropH*scale;
+  const offsetX=(TEXTURE_SIZE-drawW)/2,offsetY=(TEXTURE_SIZE-drawH)/2;
+  const sourceCrop=document.createElement('canvas');sourceCrop.width=TEXTURE_SIZE;sourceCrop.height=TEXTURE_SIZE;
   const sctx=sourceCrop.getContext('2d');
   sctx.drawImage(sourceCanvas,bounds.minX,bounds.minY,cropW,cropH,offsetX,offsetY,drawW,drawH);
-  const mask=document.createElement('canvas');mask.width=128;mask.height=128;
+  const mask=document.createElement('canvas');mask.width=TEXTURE_SIZE;mask.height=TEXTURE_SIZE;
   const mctx=mask.getContext('2d');
   const path=[];
   contour.forEach(p=>path.push({x:offsetX+(p.x-bounds.minX)*scale,y:offsetY+(p.y-bounds.minY)*scale}));
@@ -505,7 +516,7 @@ function createTexture(){
   mctx.fillStyle='#fff';mctx.fill();
   // Keep the full component mask at the same crop/scale, so texture alpha
   // remains pixel accurate, including tiny roof and façade notches.
-  const sourceMask=document.createElement('canvas');sourceMask.width=128;sourceMask.height=128;
+  const sourceMask=document.createElement('canvas');sourceMask.width=TEXTURE_SIZE;sourceMask.height=TEXTURE_SIZE;
   const sm=sourceMask.getContext('2d');
   const maskPixels=sm.createImageData(analysisCanvasWidth,analysisCanvasHeight);
   for(let i=0;i<foregroundMask.length;i++){const j=i*4;maskPixels.data[j]=255;maskPixels.data[j+1]=255;maskPixels.data[j+2]=255;maskPixels.data[j+3]=foregroundMask[i]?255:0;}
@@ -515,7 +526,7 @@ function createTexture(){
   textureCtx.drawImage(sourceCrop,0,0);
   textureCtx.globalCompositeOperation='destination-in';textureCtx.drawImage(sourceMask,0,0);
   textureCtx.globalCompositeOperation='source-over';
-  const imageData=textureCtx.getImageData(0,0,128,128);
+  const imageData=textureCtx.getImageData(0,0,TEXTURE_SIZE,TEXTURE_SIZE);
   // Preserve antialias edges by using a binary alpha mask but slightly soften
   // the hard one-pixel contour using a simple 3x3 average.
   for(let i=3;i<imageData.data.length;i+=4) if(imageData.data[i]<16)imageData.data[i]=0;
@@ -555,8 +566,8 @@ function addFacadeTexture(group,shape,layout,width,height,depth){
   for(let i=0;i<position.count;i++){
     const x=Math.max(0,Math.min(1,position.getX(i)/width));
     const y=Math.max(0,Math.min(1,position.getY(i)/height));
-    uv[i*2]=(layout.offsetX+x*layout.drawW)/128;
-    uv[i*2+1]=1-(layout.offsetY+(1-y)*layout.drawH)/128;
+    uv[i*2]=(layout.offsetX+x*layout.drawW)/TEXTURE_SIZE;
+    uv[i*2+1]=1-(layout.offsetY+(1-y)*layout.drawH)/TEXTURE_SIZE;
   }
   geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
   geometry.computeVertexNormals();
@@ -609,6 +620,82 @@ function detectFacadeOpenings(){
     found.push({x:minX+x0,y:minY+y0,width:bw,height:bh,area:tail,fill,aspect:ratio});
   }
   return found.sort((a,b)=>b.area-a.area).slice(0,18);
+}
+function detectStairCandidate(){
+  if(!foregroundMask||!imagePixels||!bounds)return null;
+  const w=analysisCanvasWidth,h=analysisCanvasHeight,d=imagePixels.data;
+  const minY=Math.max(bounds.minY,Math.floor(bounds.maxY-(bounds.maxY-bounds.minY)*.34));
+  const maxY=Math.min(h-2,bounds.maxY-1);
+  const x0=Math.floor(bounds.minX+(bounds.maxX-bounds.minX)*.16);
+  const x1=Math.ceil(bounds.maxX-(bounds.maxX-bounds.minX)*.16);
+  const scores=[];
+  for(let y=minY;y<maxY;y++){
+    let total=0,n=0;
+    for(let x=x0;x<x1;x+=2){
+      const a=y*w+x,b=(y+1)*w+x;if(!foregroundMask[a]||!foregroundMask[b])continue;
+      const ia=a*4,ib=b*4;
+      const la=.2126*d[ia]+.7152*d[ia+1]+.0722*d[ia+2];
+      const lb=.2126*d[ib]+.7152*d[ib+1]+.0722*d[ib+2];
+      total+=Math.abs(la-lb);n++;
+    }
+    scores.push({y,score:n?total/n:0});
+  }
+  if(scores.length<8)return null;
+  const avg=scores.reduce((a,b)=>a+b.score,0)/scores.length;
+  const peaks=scores.filter((p,i)=>p.score>Math.max(7,avg*1.65)&&
+    p.score>=(scores[i-1]?.score??-1)&&p.score>=(scores[i+1]?.score??-1));
+  const chosen=[];
+  for(const p of peaks.sort((a,b)=>b.score-a.score)){
+    if(chosen.every(q=>Math.abs(q.y-p.y)>Math.max(3,(bounds.maxY-bounds.minY)*.025)))chosen.push(p);
+    if(chosen.length>=5)break;
+  }
+  if(chosen.length<3)return null;
+  chosen.sort((a,b)=>a.y-b.y);
+  const verticalSpan=chosen[chosen.length-1].y-chosen[0].y;
+  if(verticalSpan<(bounds.maxY-bounds.minY)*.055)return null;
+  return{
+    type:'stairs',edgeCount:chosen.length,
+    confidence:Math.min(.94,.48+chosen.length*.09),
+    centerX:(x0+x1)/2,y:bounds.maxY,
+    width:(bounds.maxX-bounds.minX)*.28,
+    imageLines:chosen.map(p=>({y:p.y,contrast:p.score}))
+  };
+}
+function detectAwningCandidate(){
+  if(!foregroundMask||!imagePixels||!bounds)return null;
+  const w=analysisCanvasWidth,h=analysisCanvasHeight,d=imagePixels.data;
+  const facadeW=bounds.maxX-bounds.minX,facadeH=bounds.maxY-bounds.minY;
+  const x0=Math.floor(bounds.minX+facadeW*.10),x1=Math.ceil(bounds.maxX-facadeW*.10);
+  const y0=Math.floor(bounds.minY+facadeH*.22),y1=Math.floor(bounds.minY+facadeH*.78);
+  const bandH=Math.max(4,Math.floor(facadeH*.045));
+  let best=null;
+  for(let y=y0;y<=y1-bandH;y+=2){
+    let saturated=0,total=0,edge=0,prevRow=0,prevCount=0;
+    for(let yy=y;yy<y+bandH;yy++){
+      let rowLum=0,rowN=0;
+      for(let x=x0;x<x1;x+=2){
+        const p=yy*w+x;if(!foregroundMask[p])continue;
+        const i=p*4,r=d[i],g=d[i+1],b=d[i+2];
+        const max=Math.max(r,g,b),min=Math.min(r,g,b);
+        if(max-min>42&&max>55)saturated++;
+        rowLum+=.2126*r+.7152*g+.0722*b;rowN++;
+      }
+      total+=rowN;
+      const mean=rowN?rowLum/rowN:0;
+      if(prevCount)edge+=Math.abs(mean-prevRow);
+      prevRow=mean;prevCount=rowN;
+    }
+    if(!total)continue;
+    const coverage=saturated/Math.max(1,total),edgeScore=Math.min(1,edge/Math.max(1,bandH*28));
+    const score=coverage*.7+edgeScore*.3;
+    if(!best||score>best.score)best={y:y+bandH/2,score,coverage,bandH};
+  }
+  if(!best||best.coverage<.20||best.score<.25)return null;
+  return{
+    type:'awning',y:best.y,confidence:Math.min(.9,.35+best.score*.55),
+    width:facadeW*.66,projection:.5+best.coverage*.45,bandHeight:best.bandH,
+    colorCoverage:best.coverage
+  };
 }
 function analyzeRoofProfile(){
   if(!contour.length||!bounds)return{type:'unknown',label:'Dachform nicht erkannt',rise:0};
@@ -722,7 +809,7 @@ function buildBuilding(){
       widthMeters:width,heightMeters:height,depthMeters:depth,
       geometryType:'extruded full facade volume with separate front photo-texture, rear face, side walls, plinth and roof details',
       roofType:roofInfo.type,roofRiseRatio:roofInfo.rise,detectedOpenings:detectedFrames,
-      meshParts:meshNames,contourPoints:contour.length,textureSize:'128x128',textureFormat:'webp',
+      meshParts:meshNames,contourPoints:contour.length,textureSize:'512x512',textureFormat:'webp',
       backgroundColor:bgColor,tolerance:Number($('tolerance').value),
       method:'Border-connected background segmentation, largest component, contour tracing and shallow full-volume extrusion with heuristic facade details.'
     };
@@ -738,22 +825,20 @@ $('solidBtn').addEventListener('click',()=>{
   solidMode=!solidMode;
   applyBuildingDisplayMode();
 });
-async function createWebpBlob(){
-  if(!generatedTexture)throw new Error('Zuerst das 3D-Gebäude generieren.');
+async function createWebpBlob(canvas=textureCanvas){
+  if(!canvas)throw new Error('Keine Textur vorhanden.');
   const blob=await new Promise((resolve,reject)=>{
-    textureCanvas.toBlob(result=>result?resolve(result):reject(new Error('WebP-Textur konnte nicht erstellt werden.')),'image/webp',.92);
+    canvas.toBlob(result=>result?resolve(result):reject(new Error('WebP-Textur konnte nicht erstellt werden.')),'image/webp',.94);
   });
   if(blob.type!=='image/webp')throw new Error('Dieser Browser hat statt WebP ein anderes Format geliefert. Bitte Safari aktualisieren oder einen anderen Browser verwenden.');
   return blob;
 }
 $('webpBtn').addEventListener('click',async()=>{
   try{
-    const blob=await createWebpBlob();
-    const url=URL.createObjectURL(blob),a=document.createElement('a');
-    a.href=url;a.download=imageName+'-texture-128x128.webp';
-    document.body.appendChild(a);a.click();a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),2000);
-    setStatus('modelStatus','128 × 128 WebP-Textur exportiert.','good');
+    const blob=await createWebpBlob(),url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download=imageName+'-texture-512x512.webp';
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+    setStatus('modelStatus','512 × 512 WebP-Textur exportiert.','good');
   }catch(error){setStatus('modelStatus',error.message,'error');}
 });
 function buildObj(){
@@ -791,13 +876,13 @@ async function exportBuilding(){
     const obj=buildObj();
     zip.file('Blender/LowPoly-Building.obj',obj);
     zip.file('Blender/building.mtl',
-      'newmtl Building_Front\nKa 0.2 0.2 0.2\nKd 1 1 1\nKs 0.04 0.04 0.04\nillum 2\nmap_Kd building-texture-128x128.webp\nmap_d building-texture-128x128.webp\n\n'+
+      'newmtl Building_Front\nKa 0.2 0.2 0.2\nKd 1 1 1\nKs 0.04 0.04 0.04\nillum 2\nmap_Kd building-texture-512x512.webp\nmap_d building-texture-512x512.webp\n\n'+
       'newmtl Building_Structure\nKa 0.16 0.16 0.16\nKd 0.52 0.55 0.52\nKs 0.03 0.03 0.03\nillum 2\n\n'+
       'newmtl Building_Roof\nKa 0.12 0.12 0.12\nKd 0.28 0.31 0.29\nKs 0.02 0.02 0.02\nillum 2\n\n'+
       'newmtl Building_Foundation\nKa 0.14 0.14 0.14\nKd 0.4 0.43 0.41\nillum 2\n\n'+
       'newmtl Building_Glass\nKa 0.08 0.1 0.11\nKd 0.25 0.34 0.38\nillum 2\n\n'+
       'newmtl Building_Window_Frame\nKa 0.09 0.09 0.09\nKd 0.2 0.23 0.21\nillum 2\n');
-    zip.file('Blender/building-texture-128x128.webp',webp);
+    zip.file('Blender/building-texture-512x512.webp',webp);
     zip.file('Analysis/building-analysis.json',JSON.stringify({...analysisInfo,
       sourceImage:imageName,sourceImageDimensions:{width:imageWidth,height:imageHeight},
       silhouetteBounds:bounds,sourceContour:contour},null,2));
@@ -809,9 +894,9 @@ async function exportBuilding(){
     zip.file('README_BLENDER.txt',
       'SECRET TALES · LOW POLY BUILDING EXPORT\n\n'+
       'Importiere Blender/LowPoly-Building.obj über Datei > Importieren > Wavefront (.obj).\n'+
-      'building.mtl und building-texture-128x128.webp müssen im selben Blender-Ordner wie die OBJ-Datei liegen.\n'+
+      'building.mtl und building-texture-512x512.webp müssen im selben Blender-Ordner wie die OBJ-Datei liegen.\n'+
       'Alternativ GLB/LowPoly-Building.glb importieren; die GLB-Datei enthält die eingebettete Textur.\n'+
-      'Die Textur ist immer 128 × 128 Pixel und als WebP gespeichert.\n'+
+      'Die Textur ist immer 512 × 512 Pixel und als WebP gespeichert.\n'+
       'Modelltyp: extrudiertes Gebäudeskelett mit Vorderfassade, Rückseite, Seitenwänden, Sockel, heuristischen Dach-/Traufdetails und optional erkannten Fenster-/Türrahmen. Tiefe ist geschätzt bzw. manuell eingestellt. Verdeckte Details sind aus einer Frontaufnahme nicht sicher ableitbar.\n');
     const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:6}});
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;
