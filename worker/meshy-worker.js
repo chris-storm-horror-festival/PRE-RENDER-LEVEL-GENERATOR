@@ -56,13 +56,16 @@ export default {
         headers: {
           "Access-Control-Allow-Origin": origin,
           "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-          "Access-Control-Allow-Headers": "Content-Type",
+          "Access-Control-Allow-Headers": "Content-Type, X-Studio-Access-Code",
           "Access-Control-Max-Age": "86400",
           "Vary": "Origin"
         }
       });
     }
     if (!originAllowed) return json({ error: "Origin not allowed." }, 403, null);
+    if (env.STUDIO_ACCESS_CODE && request.headers.get("X-Studio-Access-Code") !== env.STUDIO_ACCESS_CODE) {
+      return json({ error: "Studio-Zugangscode fehlt oder ist falsch." }, 401, origin);
+    }
 
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
