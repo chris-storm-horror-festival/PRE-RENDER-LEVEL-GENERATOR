@@ -1,10 +1,10 @@
-// Separate-window entry for the Low-Poly Building Generator.
+// Separate-window entry for the AI PS1 Building Studio.
 (() => {
   if (document.getElementById('secretTalesBuildingLabButton')) return;
   const button = document.createElement('button');
   button.id = 'secretTalesBuildingLabButton';
   button.type = 'button';
-  button.textContent = '▧ LOW-POLY GEBÄUDE';
+  button.textContent = '▧ KI-GEBÄUDE STUDIO';
   button.title = 'Separaten Low-Poly-Gebäudegenerator öffnen';
   button.style.cssText = [
     'appearance:none',
