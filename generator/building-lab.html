@@ -188,7 +188,7 @@ function setLoadedImage(img,file){
   $('tolerance').disabled=false;$('autoBgBtn').disabled=false;$('pickBgBtn').disabled=false;
   $('analyzeBtn').disabled=false;$('resetBgBtn').disabled=false;
   $('generateBtn').disabled=true;$('exportBtn').disabled=true;$('webpBtn').disabled=true;
-  foregroundMask=null;contour=[];bounds=null;generatedTexture=null;generatedTextureBlob=null;
+  foregroundMask=null;contour=[];bounds=null;bgColor=null;manualBackground=false;pickBackground=false;generatedTexture=null;generatedTextureBlob=null;solidMode=false;
   $('metricPoints').textContent='–';$('metricArea').textContent='–';
   drawPreview();setStatus('analysisStatus','Foto geladen. Hintergrund automatisch erkennen oder eine Hintergrundfarbe direkt im Bild anklicken.','good');
   analyzeBuilding(false);
@@ -441,7 +441,7 @@ function buildBuilding(){
     camera.position.set(width/2,height*.65,max*1.65);camera.near=.01;camera.far=max*30;camera.updateProjectionMatrix();controls.update();
     generatedTexture=textureCanvas;
     $('solidBtn').disabled=false;$('exportBtn').disabled=false;$('webpBtn').disabled=false;
-    $('solidBtn').textContent='GRAU / TEXTUR';
+    $('solidBtn').textContent='GRAU ANZEIGEN';
     setStatus('modelStatus','Gebäude erstellt: '+width.toFixed(2)+' m breit × '+height.toFixed(2)+' m hoch × '+depth.toFixed(2)+' m tief. Die Foto-Textur liegt auf der Vorderseite; die Seiten sind bewusst einfach gehalten.','good');
     analysisInfo={widthMeters:width,heightMeters:height,depthMeters:depth,contourPoints:contour.length,
       textureSize:'128x128',textureFormat:'webp',backgroundColor:bgColor,tolerance:Number($('tolerance').value),
@@ -458,7 +458,7 @@ $('solidBtn').addEventListener('click',()=>{
   solidMode=!solidMode;
   buildingMesh.material=solidMode
     ?new THREE.MeshStandardMaterial({color:0x858d87,roughness:.88,side:THREE.DoubleSide})
-    :[new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(textureCanvas),color:0xffffff,transparent:true,alphaTest:.02,roughness:.9,side:THREE.DoubleSide}),new THREE.MeshStandardMaterial({color:0x858d87,roughness:.9,side:THREE.DoubleSide})];
+    :[new THREE.MeshStandardMaterial({map:(()=>{const t=new THREE.CanvasTexture(textureCanvas);t.colorSpace=THREE.SRGBColorSpace;return t;})(),color:0xffffff,transparent:true,alphaTest:.02,roughness:.9,side:THREE.DoubleSide}),new THREE.MeshStandardMaterial({color:0x858d87,roughness:.9,side:THREE.DoubleSide})];
   $('solidBtn').textContent=solidMode?'TEXTUR ANZEIGEN':'GRAU ANZEIGEN';
 });
 async function createWebpBlob(){
