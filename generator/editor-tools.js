@@ -1,5 +1,10 @@
 // Alpha 0.5 — individual textured objects, editable photo masks, and perspective Kiko alignment.
 (() => {
+  const engine=window.secretTalesRoomAPI;
+  if(!engine)throw new Error('Secret Tales room-builder API is not available.');
+  const room3D=engine.room3D,W=engine.W,D=engine.D,H=engine.H;
+  const makeFloorMap=engine.makeFloorMap,imageToWorld=engine.imageToWorld,groundToImage=engine.groundToImage,polygonShape=engine.polygonShape;
+  const setRoomMessage=message=>{const el=$('completeRoomStatus');if(el)el.textContent=message;setStatus(message);};
   const css=document.createElement('style');
   css.textContent=
     '#regionModelTools{margin-top:12px;padding:12px;background:#111813;border:1px solid #405044}' +
@@ -374,22 +379,22 @@
   }
 
   // Insert the individually generated photo-textured meshes into the room build.
-  const originalAddFloor=addFloor,originalAddWall=addWall,originalAddObject=addObject,originalAddCeiling=addCeiling;
-  const originalAddStairs=addStairs,originalAddPoint=addPoint;
+  const originalAddFloor=engine.addFloor,originalAddWall=engine.addWall,originalAddObject=engine.addObject,originalAddCeiling=engine.addCeiling;
+  const originalAddStairs=engine.addStairs,originalAddPoint=engine.addPoint;
   function addGeneratedMeshToRoom(THREE,group,region){
     const mesh=buildIndividualMesh(THREE,region,{solid:room3D.solid});
     mesh.userData.sourceId=region.id;mesh.userData.generatedIndividually=true;group.add(mesh);return mesh;
   }
-  addFloor=function(THREE,group,r){return r.generated3D?.generated?addGeneratedMeshToRoom(THREE,group,r):originalAddFloor(THREE,group,r);};
-  addCeiling=function(THREE,group,r){return r.generated3D?.generated?addGeneratedMeshToRoom(THREE,group,r):originalAddCeiling(THREE,group,r);};
-  addWall=function(THREE,group,r,type){return r.generated3D?.generated?addGeneratedMeshToRoom(THREE,group,r):originalAddWall(THREE,group,r,type);};
-  addObject=function(THREE,group,r,type){return r.generated3D?.generated?addGeneratedMeshToRoom(THREE,group,r):originalAddObject(THREE,group,r,type);};
-  addStairs=function(THREE,group,r){return r.generated3D?.generated?addGeneratedMeshToRoom(THREE,group,r):originalAddStairs(THREE,group,r);};
-  addPoint=function(THREE,group,r,type){return r.generated3D?.generated?addGeneratedMeshToRoom(THREE,group,r):originalAddPoint(THREE,group,r,type);};
+  engine.addFloor=function(THREE,group,r){return r.generated3D?.generated?addGeneratedMeshToRoom(THREE,group,r):originalAddFloor(THREE,group,r);};
+  engine.addCeiling=function(THREE,group,r){return r.generated3D?.generated?addGeneratedMeshToRoom(THREE,group,r):originalAddCeiling(THREE,group,r);};
+  engine.addWall=function(THREE,group,r,type){return r.generated3D?.generated?addGeneratedMeshToRoom(THREE,group,r):originalAddWall(THREE,group,r,type);};
+  engine.addObject=function(THREE,group,r,type){return r.generated3D?.generated?addGeneratedMeshToRoom(THREE,group,r):originalAddObject(THREE,group,r,type);};
+  engine.addStairs=function(THREE,group,r){return r.generated3D?.generated?addGeneratedMeshToRoom(THREE,group,r):originalAddStairs(THREE,group,r);};
+  engine.addPoint=function(THREE,group,r,type){return r.generated3D?.generated?addGeneratedMeshToRoom(THREE,group,r):originalAddPoint(THREE,group,r,type);};
 
   // Blender room export: one material and one PNG texture per generated region.
   exportCompleteRoom=async function(){
-    if(!room3D.group){reportStatus('Bitte zuerst den kompletten 3D-Raum erstellen.');return;}
+    if(!room3D.group){setRoomMessage('Bitte zuerst den kompletten 3D-Raum erstellen.');return;}
     try{
       const zip=new JSZip(),obj=['mtllib room.mtl'],materials=new Map(),textureFiles=new Map();
       let vertexOffset=1,uvOffset=1;room3D.group.updateMatrixWorld(true);
@@ -423,7 +428,7 @@
       folder.file('Secret-Tales-Complete-Room.obj',obj.join('\n')+'\n');
       folder.file('room.mtl',Array.from(materials.values()).join('\n'));
       for(const [path,dataUrl] of textureFiles)folder.file(path,await(await fetch(dataUrl)).blob());
-      zip.file('Analysis/room-analysis.json',JSON.stringify(room3D.analysis||runAnalysis(true),null,2));
+      zip.file('Analysis/room-analysis.json',JSON.stringify(room3D.analysis||engine.runAnalysis(true),null,2));
       zip.file('Scene/room-setup.json',JSON.stringify({
         format:'secret-tales-room-blockout',version:'0.5',
         dimensionsMeters:{width:W(),depth:D(),height:H()},
