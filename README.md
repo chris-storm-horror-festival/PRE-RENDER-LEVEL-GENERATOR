@@ -1,6 +1,6 @@
 # Secret Tales PSX Pre-Render Level Generator
 
-Alpha 0.3 browser build.
+Alpha 0.3 browser build — updated December 4, 2026.
 
 The GitHub Pages launcher in `generator/index.html` loads the Alpha 0.2 core package and applies the checked-in Alpha 0.3 editor patch at runtime.
 
