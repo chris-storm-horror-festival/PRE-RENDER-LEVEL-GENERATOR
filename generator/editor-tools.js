@@ -138,7 +138,8 @@
     if(!state.imageFile||!state.imageUrl)throw new Error('Zuerst ein Raumfoto laden.');
     if(!region.points||region.points.length<3)throw new Error('Die Markierung braucht mindestens drei Eckpunkte.');
     const img=await imageFromFile(),b=regionBounds(region.points);
-    const padX=Math.max(12,(b.maxX-b.minX)*.12),padY=Math.max(12,(b.maxY-b.minY)*.12);
+    const brushPad=Math.max(24,...getMaskStrokes(region).map(s=>Number(s.radius)||0))*1.25;
+    const padX=Math.max(12,(b.maxX-b.minX)*.12,brushPad),padY=Math.max(12,(b.maxY-b.minY)*.12,brushPad);
     const x0=Math.max(0,(b.minX-padX)/1000*img.naturalWidth),y0=Math.max(0,(b.minY-padY)/1000*img.naturalHeight);
     const x1=Math.min(img.naturalWidth,(b.maxX+padX)/1000*img.naturalWidth),y1=Math.min(img.naturalHeight,(b.maxY+padY)/1000*img.naturalHeight);
     const cropW=Math.max(1,x1-x0),cropH=Math.max(1,y1-y0),scale=Math.min(1,1024/Math.max(cropW,cropH));
@@ -264,6 +265,9 @@
     drawMaskOverlay();
     if(!region.generated3D){
       disposePreview();
+      if(modelPreview.controls?.dispose)modelPreview.controls.dispose();
+      if(modelPreview.renderer){modelPreview.renderer.dispose();modelPreview.renderer=null;}
+      modelPreview.scene=null;modelPreview.camera=null;modelPreview.controls=null;
       $('regionObjectViewport').innerHTML='<div class="preview-empty">Markierung ausgewählt.<br>Erzeuge daraus ein separates 3D-Objekt.</div>';
       modelStatus(region.name+' · '+region.points.length+' Konturpunkte · noch nicht generiert.');return;
     }
@@ -340,7 +344,11 @@
       const geometry=mesh.geometry.index?mesh.geometry.toNonIndexed():mesh.geometry.clone();
       const pos=geometry.getAttribute('position'),uv=geometry.getAttribute('uv'),name=safeName(region.name||region.id);
       const lines=['mtllib '+name+'.mtl','o '+name];
-      for(let i=0;i<pos.count;i++)lines.push('v '+pos.getX(i).toFixed(6)+' '+pos.getY(i).toFixed(6)+' '+pos.getZ(i).toFixed(6));
+      mesh.updateMatrixWorld(true);
+      for(let i=0;i<pos.count;i++){
+        const v=new THREE.Vector3().fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld);
+        lines.push('v '+v.x.toFixed(6)+' '+v.y.toFixed(6)+' '+v.z.toFixed(6));
+      }
       if(uv)for(let i=0;i<uv.count;i++)lines.push('vt '+uv.getX(i).toFixed(6)+' '+uv.getY(i).toFixed(6));
       const groups=geometry.groups.length?geometry.groups:[{start:0,count:pos.count,materialIndex:0}];
       for(const group of groups){
