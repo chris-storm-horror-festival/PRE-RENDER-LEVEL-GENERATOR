@@ -50,7 +50,7 @@ small{color:#90a397}#status{font-size:14px;color:#d7e5d9}
   if(!get('index.html')||!get('app.js')||!get('styles.css')) throw new Error('Im ZIP fehlen Editor-Dateien (index.html / app.js / styles.css).');
   say('Bereite Editor, Steuerung und Werkzeuge vor …',82);
   let page=await zip.file(entries.find(f=>f.name.endsWith('/index.html')).name).async('string');
-  page=page.replaceAll('ALPHA 0.2','ALPHA 0.5.1').replaceAll('Alpha 0.2','Alpha 0.5.1');
+  page=page.replaceAll('ALPHA 0.2','ALPHA 0.6').replaceAll('Alpha 0.2','Alpha 0.5.1');
   page=page.replace(/href="styles\.css"/,'href="'+get('styles.css')+'"');
   page=page.replace(/src="vendor\/jszip\.min\.js"/,'src="'+get('vendor/jszip.min.js')+'"');
   page=page.replace(/src="app\.js"/,'src="'+get('app.js')+'"');
@@ -80,6 +80,9 @@ small{color:#90a397}#status{font-size:14px;color:#d7e5d9}
   const modelToolsResponse=await fetch(new URL('editor-tools.js?v=0.5.1',location.href),{cache:'no-store'});
   if(!modelToolsResponse.ok) throw new Error('3D-Einzelobjekt-Werkzeuge konnten nicht geladen werden ('+modelToolsResponse.status+').');
   app+='\n;\n'+await modelToolsResponse.text();
+  const buildingLauncherResponse=await fetch(new URL('building-launcher.js?v=0.1',location.href),{cache:'no-store'});
+  if(!buildingLauncherResponse.ok) throw new Error('Gebäudegenerator-Schaltfläche konnte nicht geladen werden ('+buildingLauncherResponse.status+').');
+  app+='\n;\nwindow.__SECRET_TALES_BUILDING_LAB_URL='+JSON.stringify(new URL('building-lab.html',location.href).href)+';\n'+await buildingLauncherResponse.text();
 
   const appBlob=URL.createObjectURL(new Blob([app],{type:'text/javascript'}));
   page=page.replace('src="'+get('app.js')+'"','src="'+appBlob+'"');
