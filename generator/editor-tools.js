@@ -147,7 +147,7 @@
     });
   }
   async function createRegionTexture(region){
-    if(!state.imageFile||!state.imageUrl)throw new Error('Zuerst ein Raumfoto laden.');
+    if(!state.imageFile)throw new Error('Zuerst ein Raumfoto laden.');
     if(!region.points||region.points.length<3)throw new Error('Die Markierung braucht mindestens drei Eckpunkte.');
     const img=await imageFromFile(),b=regionBounds(region.points);
     const brushPad=Math.max(24,...getMaskStrokes(region).map(s=>Number(s.radius)||0))*1.25;
@@ -175,13 +175,16 @@
     ctx.globalCompositeOperation='destination-in';ctx.drawImage(mask,0,0);ctx.globalCompositeOperation='source-over';
     return{dataUrl:canvas.toDataURL('image/png'),crop:{x:x0,y:y0,width:cropW,height:cropH},
       pixelSize:{width:outW,height:outH},generatedAt:new Date().toISOString(),
-      sourceImage:state.imageFile.name,imageSize:{width:img.naturalWidth,height:img.naturalHeight},
+      imageSize:{width:img.naturalWidth,height:img.naturalHeight},sourceImage:state.imageFile.name,imageSize:{width:img.naturalWidth,height:img.naturalHeight},
       maskStrokeCount:getMaskStrokes(region).length};
   }
 
   async function getModelThree(){
     if(modelPreview.THREE)return modelPreview.THREE;
-    modelPreview.THREE=await import('three');return modelPreview.THREE;
+    try{modelPreview.THREE=await import('https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js');}
+    catch(firstError){try{modelPreview.THREE=await import('https://unpkg.com/three@0.164.1/build/three.module.js');}
+      catch(secondError){throw new Error('Three.js konnte nicht geladen werden: '+secondError.message);}}
+    return modelPreview.THREE;
   }
   function hullPoints(points){
     const sorted=points.map(p=>({x:p.x,y:p.y})).sort((a,b)=>a.x===b.x?a.y-b.y:a.x-b.x);
@@ -376,6 +379,7 @@
           region.generated3D.textureDataUrl=texture.dataUrl;
           region.generated3D.textureCrop=texture.crop;region.generated3D.texturePixelSize=texture.pixelSize;
           region.generated3D.textureGeneratedAt=texture.generatedAt;region.generated3D.textureSource=texture.sourceImage;
+          region.generated3D.sourceImageSize=texture.imageSize;
       region.generated3D.sourceImageSize=texture.imageSize;
         }catch(error){textureError=error;console.error('Photo texture generation failed; keeping gray 3D proxy',error);}
       }
