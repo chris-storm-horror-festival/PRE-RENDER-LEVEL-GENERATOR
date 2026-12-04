@@ -36,6 +36,7 @@ h1{font-size:clamp(20px,3vw,30px);margin:0 0 5px;letter-spacing:.4px}.intro p{ma
 #imageCanvas{width:100%;height:auto;max-height:520px;object-fit:contain;display:block;touch-action:manipulation;cursor:crosshair}
 .empty{padding:30px;text-align:center;color:#8f9e93;font-size:11px;line-height:1.6}
 .field{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;margin:10px 0 4px;color:#cbd5cc;font-size:10px}
+.room-toggle-row{display:flex;align-items:center;gap:8px;font-size:10px;color:#cbd5cc;margin:8px 0}.room-toggle-row input{accent-color:var(--green)}
 .field output{color:var(--green);font-variant-numeric:tabular-nums}
 input[type=range]{width:100%;accent-color:var(--green)}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}.row>*{flex:1}
@@ -616,6 +617,24 @@ $('solidBtn').addEventListener('click',()=>{
   if(!buildingMesh)return;
   solidMode=!solidMode;
   applyBuildingDisplayMode();
+});
+async function createWebpBlob(){
+  if(!generatedTexture)throw new Error('Zuerst das 3D-Gebäude generieren.');
+  const blob=await new Promise((resolve,reject)=>{
+    textureCanvas.toBlob(result=>result?resolve(result):reject(new Error('WebP-Textur konnte nicht erstellt werden.')),'image/webp',.92);
+  });
+  if(blob.type!=='image/webp')throw new Error('Dieser Browser hat statt WebP ein anderes Format geliefert. Bitte Safari aktualisieren oder einen anderen Browser verwenden.');
+  return blob;
+}
+$('webpBtn').addEventListener('click',async()=>{
+  try{
+    const blob=await createWebpBlob();
+    const url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download=imageName+'-texture-128x128.webp';
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),2000);
+    setStatus('modelStatus','128 × 128 WebP-Textur exportiert.','good');
+  }catch(error){setStatus('modelStatus',error.message,'error');}
 });
 function buildObj(){
   if(!buildingGroup)throw new Error('Kein 3D-Gebäude erstellt.');
