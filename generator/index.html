@@ -16,10 +16,10 @@ small{color:#90a397}#status{font-size:14px;color:#d7e5d9}
 </head>
 <body><main>
 <h1>SECRET TALES<br>PSX PRE-RENDER GENERATOR</h1>
-<p>Der Editor wird aus dem GitHub-Upload geladen. Beim ersten Start werden die Generator-Dateien entpackt und lokal im Browser bereitgestellt.</p>
+<p>Der Editor wird aus dem GitHub-Upload geladen. Alpha 0.3 ergänzt Punkt- und Eckpunktbearbeitung, korrigierte Tank-Steuerung und Tastatur-Shortcuts.</p>
 <div class="progress"><div class="bar" id="bar"></div></div>
 <div id="status">Lade Generator-Paket …</div>
-<p><small>Alpha 0.2 · Mac / iPhone / iPad · Für die KI-Segmentierung ist beim ersten Einsatz eine Internetverbindung erforderlich.</small></p>
+<p><small>Alpha 0.3 · Mac / iPhone / iPad · Für die KI-Segmentierung ist beim ersten Einsatz eine Internetverbindung erforderlich.</small></p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script>
@@ -28,7 +28,7 @@ small{color:#90a397}#status{font-size:14px;color:#d7e5d9}
  const say=(s,p)=>{status.textContent=s;if(p!==undefined)bar.style.width=p+'%'};
  try{
   if(!window.JSZip) throw new Error('ZIP-Bibliothek konnte nicht geladen werden. Bitte Internetverbindung prüfen.');
-  say('Lade Alpha-0.2-Datei aus GitHub …',8);
+  say('Lade Generator-Datei aus GitHub …',8);
   const url='https://raw.githubusercontent.com/chris-storm-horror-festival/PRE-RENDER-LEVEL-GENERATOR/main/Secret_Tales_PSX_PreRender_Generator_Alpha_0_2.zip';
   const response=await fetch(url,{cache:'no-store'});
   if(!response.ok) throw new Error('GitHub-Datei nicht erreichbar ('+response.status+').');
@@ -42,14 +42,13 @@ small{color:#90a397}#status{font-size:14px;color:#d7e5d9}
     const bytes=await entry.async('uint8array');
     const ext=path.split('.').pop().toLowerCase();
     const mime=({mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg',webp:'image/webp',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',glb:'model/gltf-binary',gltf:'model/gltf+json',css:'text/css',js:'text/javascript',json:'application/json',svg:'image/svg+xml'})[ext]||'application/octet-stream';
-    const blob=new Blob([bytes],{type:mime});
-    files[path]=URL.createObjectURL(blob);
+    files[path]=URL.createObjectURL(new Blob([bytes],{type:mime}));
     done++;
     say('Entpacke Generator-Dateien …',10+Math.round(done/entries.length*65));
   }
   const get=(p)=>files[p];
   if(!get('index.html')||!get('app.js')||!get('styles.css')) throw new Error('Im ZIP fehlen Editor-Dateien (index.html / app.js / styles.css).');
-  say('Bereite Editor und 3D-Demo vor …',82);
+  say('Bereite Editor, Steuerung und Werkzeuge vor …',82);
   let page=await zip.file(entries.find(f=>f.name.endsWith('/index.html')).name).async('string');
   page=page.replace(/href="styles\.css"/,'href="'+get('styles.css')+'"');
   page=page.replace(/src="vendor\/jszip\.min\.js"/,'src="'+get('vendor/jszip.min.js')+'"');
@@ -59,12 +58,40 @@ small{color:#90a397}#status{font-size:14px;color:#d7e5d9}
   for(const [path,blobUrl] of Object.entries(files)){
     if(path.startsWith('assets/')) app=app.split(path).join(blobUrl);
   }
+
+  // Classic tank steering: reverse movement must not reverse the steering direction.
+  const oldTurn="const reverse=throttle<0?-1:1;\n    state.player.angle=(Number(state.player.angle)||0)+turn*reverse*turnRate*dt;";
+  if(!app.includes(oldTurn)) throw new Error('Tank-Steuerung konnte im Alpha-0.2-Code nicht gefunden werden.');
+  app=app.replace(oldTurn,"state.player.angle=(Number(state.player.angle)||0)+turn*turnRate*dt;");
+
+  // Give the original in-game shortcuts priority over the browser's own shortcut handling.
+  const oldKeydown="window.addEventListener('keydown',e=>{\n  if(!state.testMode)return;\n  const k=e.key.toLowerCase();";
+  if(!app.includes(oldKeydown)) throw new Error('Test-Steuerung konnte im Alpha-0.2-Code nicht gefunden werden.');
+  app=app.replace(oldKeydown,"window.addEventListener('keydown',e=>{\n  if(!state.testMode)return;\n  if(e.target?.closest?.('input,textarea,select,[contenteditable=\"true\"]'))return;\n  const k=(e.key||'').toLowerCase();");
+  const oldClose="  if(k==='escape')setTestMode(false);\n});\nwindow.addEventListener('keyup',e=>{";
+  if(!app.includes(oldClose)) throw new Error('Shortcut-Handler konnte nicht vorbereitet werden.');
+  app=app.replace(oldClose,"  if(k==='escape')setTestMode(false);\n},true);\nwindow.addEventListener('keyup',e=>{");
+
+  // Append tools in the same module scope as the existing editor state and rendering functions.
+  const patchResponse=await fetch(new URL('patches.js',location.href),{cache:'no-store'});
+  if(!patchResponse.ok) throw new Error('Editor-Werkzeuge konnten nicht geladen werden ('+patchResponse.status+').');
+  app+='\n;\n'+await patchResponse.text();
+
   const appBlob=URL.createObjectURL(new Blob([app],{type:'text/javascript'}));
   page=page.replace('src="'+get('app.js')+'"','src="'+appBlob+'"');
   const frame=document.createElement('iframe');
   frame.title='Secret Tales PSX Pre-Render Generator';
+  frame.tabIndex=0;
   frame.style='position:fixed;inset:0;width:100%;height:100%;border:0;background:#101513';
   frame.allow='autoplay; fullscreen';
+  frame.addEventListener('load',()=>{
+    frame.focus();
+    try{
+      frame.contentDocument.body.tabIndex=-1;
+      frame.contentWindow.focus();
+      frame.contentDocument.body.focus();
+    }catch(error){console.debug('Iframe focus:',error);}
+  });
   document.body.innerHTML='';
   document.body.style='margin:0;overflow:hidden';
   document.body.appendChild(frame);
