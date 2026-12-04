@@ -64,7 +64,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
 <body>
 <header>
   <div class="brand"><div class="logo">ST</div><div><small>SECRET TALES · DEVELOPMENT TOOL</small><strong>LOW-POLY BUILDING GENERATOR</strong></div></div>
-  <div class="header-actions"><a href="./" class="small-btn">← ZURÜCK ZUM EDITOR</a><span class="version">ALPHA 0.2</span></div>
+  <div class="header-actions"><a href="./" class="small-btn">← ZURÜCK ZUM EDITOR</a><span class="version">ALPHA 0.3</span></div>
 </header>
 <main>
   <section class="intro">
@@ -119,7 +119,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
         <div class="field"><label for="buildingWidth">Gebäudebreite (m)</label><output id="widthOut">8.0 m</output></div>
         <input type="range" id="buildingWidth" min="2" max="30" value="8" step=".5">
         <div class="field"><label for="buildingDepth">Gebäudetiefe (m)</label><output id="depthOut">1.20 m</output></div>
-        <input type="range" id="buildingDepth" min=".15" max="6" value="1.2" step=".05">
+        <input type="range" id="buildingDepth" min=".15" max="8" value="1.2" step=".05">
         <label class="room-toggle-row"><input type="checkbox" id="detectOpenings" checked> Fenster und Türen als 3D-Details erkennen</label>
         <label class="room-toggle-row"><input type="checkbox" id="addRoof" checked> Dach-/Traufdetails generieren</label>
         <label class="room-toggle-row"><input type="checkbox" id="detectStairs" checked> Treppen / Stufen erkennen und generieren</label>
@@ -313,7 +313,7 @@ for(const slot of ['left','right','rear']){
 }
 $('applySideDepthBtn').addEventListener('click',()=>{
   if(estimatedSideDepth===null)return;
-  $('buildingDepth').value=Math.max(.15,Math.min(6,estimatedSideDepth)).toFixed(2);
+  $('buildingDepth').value=Math.max(.15,Math.min(8,estimatedSideDepth)).toFixed(2);
   $('depthOut').textContent=Number($('buildingDepth').value).toFixed(2)+' m';
   setStatus('geometryStatus','Seitentiefe aus Seitenfoto übernommen: '+$('buildingDepth').value+' m.','good');
 });
@@ -463,6 +463,7 @@ function analyzeBuilding(showMessage=true){
   $('metricPoints').textContent=String(contour.length);
   $('metricArea').textContent=(ratio*100).toFixed(1)+'%';
   $('generateBtn').disabled=false;
+  updateSideDepthEstimate();
   openingCandidates=detectFacadeOpenings();
   stairCandidate=detectStairCandidate();
   awningCandidate=detectAwningCandidate();
@@ -886,7 +887,7 @@ function buildBuilding(){
   renderer.render(scene,camera);
 }
 $('generateBtn').addEventListener('click',buildBuilding);
-$('buildingWidth').addEventListener('input',()=>{$('widthOut').textContent=Number($('buildingWidth').value).toFixed(1)+' m';});
+$('buildingWidth').addEventListener('input',()=>{$('widthOut').textContent=Number($('buildingWidth').value).toFixed(1)+' m';updateSideDepthEstimate();});
 $('buildingDepth').addEventListener('input',()=>{$('depthOut').textContent=Number($('buildingDepth').value).toFixed(2)+' m';});
 $('solidBtn').addEventListener('click',()=>{
   if(!buildingMesh)return;
