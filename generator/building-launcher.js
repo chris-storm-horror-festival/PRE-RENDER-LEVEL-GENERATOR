@@ -29,8 +29,9 @@
       setStatus('Gebäudegenerator-URL fehlt. Bitte Seite neu laden.');
       return;
     }
-    const opened = window.open(target, '_blank', 'noopener');
-    if (!opened) setStatus('Safari hat das neue Fenster blockiert. Bitte Pop-ups für diese GitHub-Pages-Seite erlauben.');
+    const opened = window.open(target, '_blank');
+    if (opened) { try { opened.opener = null; } catch (_) {} }
+    else setStatus('Safari hat das neue Fenster blockiert. Bitte Pop-ups für diese GitHub-Pages-Seite erlauben.');
   });
   const slot = document.querySelector('.topbar-actions,.header-actions,.toolbar-actions,.top-actions,.header-controls');
   const header = slot || document.querySelector('header');
