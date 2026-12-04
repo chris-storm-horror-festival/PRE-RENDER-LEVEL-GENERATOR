@@ -582,7 +582,7 @@ function applySemanticFrontResults(){
   }
   if(awning){
     const b=awning.bounds;
-    awningCandidate={type:'awning',source:'ai',confidence:awning.confidence,y:b.y+b.height/2,
+    awningCandidate={type:'awning',source:'ai',confidence:awning.confidence,y:b.y+b.height/2,centerX:b.x+b.width/2,
       width:b.width,projection:.78,bandHeight:b.height,colorCoverage:1,imageBounds:b};
   }
   const semanticOpenings=matching(['windowpane','door']).map(f=>({
@@ -850,7 +850,8 @@ function detectAwningCandidate(){
   }
   if(!best||best.coverage<.20||best.score<.25)return null;
   return{
-    type:'awning',y:best.y,confidence:Math.min(.9,.35+best.score*.55),
+    type:'awning',y:best.y,centerX:(bounds.minX+bounds.maxX)/2,
+    confidence:Math.min(.9,.35+best.score*.55),
     width:facadeW*.66,projection:.5+best.coverage*.45,bandHeight:best.bandH,
     colorCoverage:best.coverage
   };
@@ -975,7 +976,7 @@ function addAwningDetails(group,width,height,depth){
   if(!$('detectAwnings').checked||!awningCandidate)return null;
   const facadeW=Math.max(1,bounds.maxX-bounds.minX);
   const awningWidth=Math.max(1,Math.min(width*.9,width*awningCandidate.width/facadeW));
-  const centerX=width/2;
+  const centerX=(Number(awningCandidate.centerX??((bounds.minX+bounds.maxX)/2))-bounds.minX)/facadeW*width;
   const y=(bounds.maxY-awningCandidate.y)/Math.max(1,bounds.maxY-bounds.minY)*height;
   const projection=Math.max(.45,Math.min(1.05,awningCandidate.projection));
   const canopyThickness=.10,frontZ=depth+projection/2;
