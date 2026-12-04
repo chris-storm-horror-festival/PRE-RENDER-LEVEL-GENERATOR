@@ -71,7 +71,7 @@ main{width:min(1480px,100%);margin:0 auto;padding:18px}.intro{display:flex;align
       <button id="geometryMode" class="mode active" type="button">FORM / DETAILS</button>
       <button id="textureMode" class="mode" type="button">TEXTUR / FARBE</button>
      </div>
-     <div class="chat-entry"><textarea id="chatInput" maxlength="800" placeholder="Beschreibe eine Änderung am Gebäude …" disabled></textarea><button id="sendChatBtn" class="primary" disabled>SENDEN</button></div>
+     <div class="chat-entry"><textarea id="chatInput" maxlength="500" placeholder="Beschreibe eine Änderung am Gebäude …" disabled></textarea><button id="sendChatBtn" class="primary" disabled>SENDEN</button></div>
      <p class="hint">Form-Änderungen werden als neue Meshy-Modellaufgabe erzeugt und danach mit deinem Originalfoto neu texturiert. Textur/Farbe nutzt eine separate Textur-Anweisung. Meshy-Credits können anfallen.</p>
     </div>
    </section>
@@ -126,7 +126,7 @@ function setStatus(text,kind=''){
  const e=$('mainStatus'); e.textContent=text; e.className='status'+(kind?' '+kind:'');
 }
 function setBusy(value){
- busy=value; $('generateBtn').disabled=value||!imageDataUri;
+ busy=value; $('imageInput').disabled=value; $('polyCount').disabled=value; $('generateBtn').disabled=value||!imageDataUri;
  $('sendChatBtn').disabled=value||!geometryTaskId;
  $('chatInput').disabled=value||!geometryTaskId;
  $('modelState').textContent=value?'KI arbeitet …':(finalTaskId?'Modell bereit':'Warte auf Generierung');
@@ -168,6 +168,10 @@ $('imageInput').addEventListener('change',async e=>{
  const file=e.target.files?.[0]; if(!file)return;
  try{
   imageDataUri=await compressImage(file);
+  geometryTaskId=''; finalTaskId=''; currentModelUrl='';
+  $('chatInput').disabled=true; $('sendChatBtn').disabled=true; $('downloadBtn').disabled=true; $('rawDownloadBtn').disabled=true;
+  if(modelRoot){scene.remove(modelRoot);modelRoot=null;}
+  $('modelState').textContent='Neues Foto geladen';
   if(imageObjectUrl) URL.revokeObjectURL(imageObjectUrl);
   imageObjectUrl=URL.createObjectURL(file);
   $('sourcePreview').src=imageObjectUrl;$('sourcePreview').classList.remove('hidden');$('dropHint').classList.add('hidden');
