@@ -80,9 +80,9 @@ small{color:#90a397}#status{font-size:14px;color:#d7e5d9}
   const modelToolsResponse=await fetch(new URL('editor-tools.js?v=0.6.1',location.href),{cache:'no-store'});
   if(!modelToolsResponse.ok) throw new Error('3D-Einzelobjekt-Werkzeuge konnten nicht geladen werden ('+modelToolsResponse.status+').');
   app+='\n;\n'+await modelToolsResponse.text();
-  const buildingLauncherResponse=await fetch(new URL('building-launcher.js?v=1.0',location.href),{cache:'no-store'});
+  const buildingLauncherResponse=await fetch(new URL('building-launcher.js?v=1.1',location.href),{cache:'no-store'});
   if(!buildingLauncherResponse.ok) throw new Error('Gebäudegenerator-Schaltfläche konnte nicht geladen werden ('+buildingLauncherResponse.status+').');
-  app+='\n;\nwindow.__SECRET_TALES_BUILDING_LAB_URL='+JSON.stringify("https://chris-storm-horror-festival.github.io/PRE-RENDER-LEVEL-GENERATOR/building-lab.html?v=0.4")+';\n'+await buildingLauncherResponse.text();
+  app+='\n;\nwindow.__SECRET_TALES_AI_BUILDING_STUDIO_URL='+JSON.stringify("https://chris-storm-horror-festival.github.io/PRE-RENDER-LEVEL-GENERATOR/mesh-ai-studio.html?v=1.1")+';\n'+await buildingLauncherResponse.text();
 
   const appBlob=URL.createObjectURL(new Blob([app],{type:'text/javascript'}));
   page=page.replace('src="'+get('app.js')+'"','src="'+appBlob+'"');
