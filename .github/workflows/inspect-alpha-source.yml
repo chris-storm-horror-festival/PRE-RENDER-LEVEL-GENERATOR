@@ -1,0 +1,33 @@
+name: Inspect Alpha 0.2 source archive (temporary)
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract JS and asset manifest
+        run: |
+          python - <<'PY'
+          import zipfile, pathlib, json
+          zpath=pathlib.Path("Secret_Tales_PSX_PreRender_Generator_Alpha_0_2.zip")
+          out=pathlib.Path("source-inspection")
+          out.mkdir(exist_ok=True)
+          with zipfile.ZipFile(zpath) as z:
+              for info in z.infolist():
+                  if info.is_dir(): continue
+                  name=info.filename
+                  if pathlib.Path(name).suffix.lower() in {".js",".mjs",".html",".css",".json"}:
+                      dest=out/(name.replace("/","__"))
+                      dest.parent.mkdir(parents=True,exist_ok=True)
+                      dest.write_bytes(z.read(name))
+                  print(f"{info.file_size:>9} {name}")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alpha-02-source-inspection
+          path: source-inspection/
+          retention-days: 1
