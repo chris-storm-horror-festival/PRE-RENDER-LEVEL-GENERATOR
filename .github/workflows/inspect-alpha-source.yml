@@ -19,8 +19,14 @@ jobs:
               z.extractall(out)
               print("\n".join(f"{i.file_size:>9} {i.filename}" for i in z.infolist()))
           PY
+      - name: Copy published runtime
+        run: |
+          mkdir -p runtime
+          cp generator/patches.js generator/editor-tools.js generator/index.html runtime/
       - uses: actions/upload-artifact@v4
         with:
-          name: alpha-02-full-core
-          path: full-core/
+          name: alpha-02-full-core-and-runtime
+          path: |
+            full-core/
+            runtime/
           retention-days: 1
