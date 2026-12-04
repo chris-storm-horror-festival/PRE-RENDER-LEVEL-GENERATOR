@@ -91,7 +91,7 @@
   function stopMaskPaint(){
     maskPaintEnabled=false;activeMaskStroke=null;maskPaintRegionId=null;
     maskCanvas.classList.remove('active');$('toggleRegionMaskPaint').textContent='✎ KONTUR AUF DEM FOTO NACHMALEN';
-    stage.classList.remove('mask-paint-mode');drawMaskOverlay();
+    stage.classList.remove('mask-paint-mode');kikoMarker.style.pointerEvents=state.testMode?'none':'auto';drawMaskOverlay();
   }
   function setMaskPaint(on){
     const region=selectedModelRegion();
@@ -100,6 +100,7 @@
     maskCanvas.classList.toggle('active',maskPaintEnabled);
     $('toggleRegionMaskPaint').textContent=maskPaintEnabled?'✓ PINSEL-MODUS BEENDEN':'✎ KONTUR AUF DEM FOTO NACHMALEN';
     stage.classList.toggle('mask-paint-mode',maskPaintEnabled);
+    kikoMarker.style.pointerEvents=maskPaintEnabled?'none':(state.testMode?'none':'auto');
     modelStatus(maskPaintEnabled?'Direkt über dem Bild malen. Grün = hinzufügen, Rot = entfernen.':'Pinselmodus beendet.');
   }
   function paintPoint(event){
