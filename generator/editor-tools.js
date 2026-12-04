@@ -136,8 +136,14 @@
 
   function imageFromFile(){
     return new Promise((resolve,reject)=>{
-      const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error('Raumfoto konnte für die Textur nicht gelesen werden.'));
-      img.src=state.imageUrl;
+      const img=new Image();
+      const direct=state.imageUrl||state.imageDataUrl||state.referenceImageUrl||null;
+      let objectUrl=null;
+      img.onload=()=>{if(objectUrl)URL.revokeObjectURL(objectUrl);resolve(img);};
+      img.onerror=()=>{if(objectUrl)URL.revokeObjectURL(objectUrl);reject(new Error('Raumfoto konnte für die Textur nicht gelesen werden.'));};
+      if(direct)img.src=direct;
+      else if(state.imageFile){objectUrl=URL.createObjectURL(state.imageFile);img.src=objectUrl;}
+      else reject(new Error('Kein Originalfoto im Editor-Status gefunden. Bitte Raumfoto erneut laden.'));
     });
   }
   async function createRegionTexture(region){
@@ -169,7 +175,8 @@
     ctx.globalCompositeOperation='destination-in';ctx.drawImage(mask,0,0);ctx.globalCompositeOperation='source-over';
     return{dataUrl:canvas.toDataURL('image/png'),crop:{x:x0,y:y0,width:cropW,height:cropH},
       pixelSize:{width:outW,height:outH},generatedAt:new Date().toISOString(),
-      sourceImage:state.imageFile.name,maskStrokeCount:getMaskStrokes(region).length};
+      sourceImage:state.imageFile.name,imageSize:{width:img.naturalWidth,height:img.naturalHeight},
+      maskStrokeCount:getMaskStrokes(region).length};
   }
 
   async function getModelThree(){
@@ -196,9 +203,11 @@
       angle:-Math.atan2(b.z-a.z,b.x-a.x)+(Number(meta.angleOffsetDeg)||0)*Math.PI/180,
       base:{x:(a.x+b.x)/2,z:(a.z+b.z)/2}};
   }
-  function uvFromImagePoint(point,crop){
+  function uvFromImagePoint(point,crop,imageSize){
     if(!crop)return[Math.max(0,Math.min(1,point.x/1000)),Math.max(0,Math.min(1,1-point.y/1000))];
-    const px=point.x/1000*state.imageWidth,py=point.y/1000*state.imageHeight;
+    const iw=Number(imageSize?.width)||Number(state.imageWidth)||1000;
+    const ih=Number(imageSize?.height)||Number(state.imageHeight)||1000;
+    const px=point.x/1000*iw,py=point.y/1000*ih;
     return[Math.max(0,Math.min(1,(px-crop.x)/crop.width)),Math.max(0,Math.min(1,1-(py-crop.y)/crop.height))];
   }
   function buildIndividualMesh(THREE,region,settings={}){
@@ -232,7 +241,7 @@
       for(let i=0;i<pos.count;i++){
         const imagePoint={x:(b.minX+b.maxX)/2+(pos.getX(i)/width)*(b.maxX-b.minX),
           y:b.maxY-(pos.getY(i)/height)*(b.maxY-b.minY)};
-        const uv=uvFromImagePoint(imagePoint,crop);uvs[i*2]=uv[0];uvs[i*2+1]=uv[1];
+        const uv=uvFromImagePoint(imagePoint,crop,meta.sourceImageSize);uvs[i*2]=uv[0];uvs[i*2+1]=uv[1];
       }
       geometry.setAttribute('uv',new THREE.BufferAttribute(uvs,2));
       position.set(placement.base.x,0,placement.base.z);angle=placement.angle;
@@ -367,12 +376,13 @@
           region.generated3D.textureDataUrl=texture.dataUrl;
           region.generated3D.textureCrop=texture.crop;region.generated3D.texturePixelSize=texture.pixelSize;
           region.generated3D.textureGeneratedAt=texture.generatedAt;region.generated3D.textureSource=texture.sourceImage;
+      region.generated3D.sourceImageSize=texture.imageSize;
         }catch(error){textureError=error;console.error('Photo texture generation failed; keeping gray 3D proxy',error);}
       }
       let previewError=null;
+      renderRegions();showRegionEditor();
       try{await refreshObjectPreview();}
       catch(error){previewError=error;console.error('Object preview failed after geometry metadata was saved',error);}
-      renderRegions();showRegionEditor();
       if(previewError)modelStatus('3D-Daten wurden gespeichert, aber die Vorschau konnte nicht starten: '+previewError.message);
       else if(textureError)modelStatus('3D-Objekt erstellt. Die Foto-Textur ist fehlgeschlagen: '+textureError.message+' · Das graue Objekt bleibt nutzbar.');
       else modelStatus(withTexture?'3D-Objekt erstellt · Originalfoto ist maskiert und auf die Vorderseite gelegt.':'3D-Objekt erstellt · graues Proxy-Modell. Textur kannst du separat auflegen.');
