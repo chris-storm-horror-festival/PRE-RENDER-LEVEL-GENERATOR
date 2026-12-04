@@ -1,6 +1,6 @@
 # Secret Tales PSX Pre-Render Level Generator
 
-Alpha 0.5 browser build.
+Alpha 0.5.1 browser hotfix.
 
 ## Recommended workflow
 1. Upload the fixed-camera room photo.
@@ -11,6 +11,12 @@ Alpha 0.5 browser build.
 6. Use **KONTUR AUF DEM FOTO NACHMALEN** to add or erase parts of the mask directly over the photograph. Re-generate the texture after editing the mask.
 7. Repeat this per marking. Generated objects are used in the combined room build.
 8. Build the complete room, inspect it in gray/transparent mode, analyze it and export for Blender.
+
+## Alpha 0.5.1 hotfix
+- Individual gray 3D generation no longer requires a texture source; photo texturing is a separate optional step.
+- Preview orbit controls are handled internally, so generation no longer fails because the extra OrbitControls module cannot load.
+- Failed photo masking keeps the gray 3D proxy and reports the texture error separately.
+- Fixed the complete-room export status callback so it does not call an obsolete function.
 
 ## Alpha 0.5 additions
 - Independent 3D generation for each selected marking.
