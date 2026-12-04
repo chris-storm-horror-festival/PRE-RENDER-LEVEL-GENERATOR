@@ -1,26 +1,26 @@
 # Secret Tales PSX Pre-Render Level Generator
 
-Alpha 0.3 browser build — updated December 4, 2026.
+Alpha 0.4 browser build.
 
-The GitHub Pages launcher in `generator/index.html` loads the Alpha 0.2 core package and applies the checked-in Alpha 0.3 editor patch at runtime.
+## Workflow
+1. Upload a fixed-camera room image.
+2. Run AI room segmentation or mark the floor, walls, doors, windows, furniture, stairs, lights and interactable objects manually.
+3. Correct every detected polygon and set important object heights in the selected-region editor.
+4. Open **KI-Raumerkennung** and choose **Kompletten 3D-Raum erstellen**.
+5. Rotate and inspect the combined room blockout, run the room-layout analysis, switch between transparent and solid gray, then export for Blender.
 
-## Alpha 0.3 additions
+## Alpha 0.4 improvements
+- Combined 3D room blockout from all marked areas: floor, walls, doors, windows, furniture/object proxies, stairs, ceiling, lights and interactable points.
+- Perspective floor mapping from a four-corner floor polygon.
+- Room analysis checks missing zones, the floor mapping, marked object counts and object-height metadata, then gives concrete manual follow-up suggestions.
+- Blender export includes Wavefront OBJ + MTL, room-analysis JSON, room setup JSON and the original reference image.
+- Test movement is mapped onto the perspective floor plane, so W/S moves in room depth rather than straight image pixels; A/D steering no longer reverses when walking backwards.
+- Kiko's viewport is anchored to the feet and depth-scales the complete character panel instead of scaling a model inside a fixed canvas.
 
-- Press **X** to delete the selected mark/zone. In point placement mode, X removes the last point. Undo remains available.
-- Select a **Bodenfläche** zone to open the 3D floor-plate panel.
-- Click **3D GENERIEREN** to build a closed, extruded floor polygon in room-local coordinates.
-- The generated plate starts as a transparent gray preview. Click **GRAU SICHTBAR** to switch to solid gray.
-- Export generated plates as **Wavefront OBJ + MTL** in a Blender-ready ZIP. The default thickness is 12 cm and can be changed before generation.
-- The Blender export includes all floor plates generated in the current project.
-
-## Geometry note
-
-The floor mesh maps the marked 0–1000 image polygon into the room's X/Z dimensions and extrudes it upward along Y. It is a useful scale-based floor proxy for Blender, not an inverse-camera solve or full 3D reconstruction from a single photograph.
+## Geometry limitations
+This is an editable 3D blockout, not a fully reconstructed photogrammetry model. A single fixed-camera image does not reveal hidden surfaces, exact object depth, or all camera parameters. Furniture depth and unseen sides are approximated from the marked polygon and room dimensions and should be checked in Blender.
 
 ## Launch
+https://chris-storm-horror-festival.github.io/PRE-RENDER-LEVEL-GENERATOR/
 
-Open the GitHub Pages site after the Pages deployment finishes:
-
-`https://chris-storm-horror-festival.github.io/PRE-RENDER-LEVEL-GENERATOR/`
-
-The first run requires internet access to fetch the core ZIP, JSZip, Three.js and (when used) the SegFormer segmentation model. The checked-in patch is loaded from the Pages site as `patches.js`.
+First use requires internet access for the core ZIP, JSZip, Three.js and the SegFormer segmentation model.
