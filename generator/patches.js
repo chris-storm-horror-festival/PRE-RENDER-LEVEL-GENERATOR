@@ -674,3 +674,448 @@
   $('deleteSelectedBtn').textContent = 'Markierung löschen (X)';
   syncFloorPanel();
 })();
+// ===========================================================================
+// ALPHA 0.4 · WHOLE-ROOM BLOCKOUT, PERSPECTIVE WALKING AND SCENE ANALYSIS
+// ===========================================================================
+(() => {
+  const legacyFloorPanel=document.getElementById('floorMeshPanel');
+  if(legacyFloorPanel)legacyFloorPanel.style.display='none';
+
+  const css=document.createElement('style');
+  css.textContent=
+    '#completeRoomBuilder{margin-top:22px;padding-top:18px;border-top:1px solid #344238}' +
+    '#completeRoomBuilder .hint{font-size:10px;line-height:1.65}' +
+    '#completeRoomBuilder .room-builder-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:10px 0}' +
+    '#completeRoomBuilder .room-builder-grid .button{min-height:38px;padding:8px 6px;font-size:9px}' +
+    '#completeRoomBuilder .room-builder-grid .wide{grid-column:1/-1}' +
+    '#room3DViewport{width:100%;height:280px;background:#101713;border:1px solid #455347;position:relative;overflow:hidden;margin:10px 0}' +
+    '#room3DViewport canvas{width:100%!important;height:100%!important;display:block;touch-action:none}' +
+    '#room3DViewport .room-view-empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:18px;color:#90a196;font-size:10px;line-height:1.7}' +
+    '#roomAnalysisResults{padding:10px;background:#111813;border:1px solid #344238;font-size:9px;line-height:1.7;color:#bdc9c0;white-space:normal;overflow-wrap:anywhere;min-height:38px}' +
+    '#roomAnalysisResults .analysis-good{color:#abd77a}#roomAnalysisResults .analysis-warn{color:#e2c47c}#roomAnalysisResults .analysis-bad{color:#df9185}' +
+    '#completeRoomBuilder .room-builder-status{font-size:9px;line-height:1.6;color:#9eaca2;padding:8px;background:#111813;margin:8px 0}' +
+    '#completeRoomBuilder .room-toggle-row{display:flex;align-items:center;gap:8px;font-size:9px;color:#c5d0c8;margin:8px 0}' +
+    '#completeRoomBuilder .room-toggle-row input{accent-color:var(--green)}' +
+    '.floor-mesh-panel{display:none!important}' +
+    '.kiko-marker{transform:translate(-50%,-100%);transform-origin:50% 100%;filter:drop-shadow(0 3px 4px #0005)}' +
+    '.kiko-marker:before{content:"";position:absolute;z-index:0;left:25%;right:25%;bottom:0;height:9px;border-radius:50%;background:radial-gradient(ellipse at center,#050605b8 0%,#05060550 55%,transparent 78%);pointer-events:none}' +
+    '.kiko-3d{position:relative;z-index:1;height:100%!important}' +
+    '.kiko-marker .kiko-tag{position:absolute;left:50%;bottom:-17px;transform:translateX(-50%);z-index:2}' +
+    '@media(max-width:700px){#room3DViewport{height:245px}#completeRoomBuilder .room-builder-grid .button{min-height:42px}}';
+  document.head.appendChild(css);
+
+  const builder=document.createElement('section');
+  builder.id='completeRoomBuilder';
+  builder.innerHTML=
+    '<div class="section-title">04 · KOMPLETTEN RAUM ALS 3D-SZENE AUFBAUEN</div>' +
+    '<p class="hint">Markiere zuerst Boden, Wände, Türen/Fenster und alle Möbel. Danach baut der Generator aus sämtlichen Markierungen einen gemeinsamen 3D-Blockout. Du kannst ihn drehen, prüfen und für Blender exportieren.</p>' +
+    '<div class="room-builder-grid">' +
+      '<button class="button primary wide" id="buildCompleteRoomBtn" type="button">⬡ KOMPLETTEN 3D-RAUM ERSTELLEN</button>' +
+      '<button class="button ghost" id="analyzeCompleteRoomBtn" type="button">✦ RAUMAUFBAU ANALYSIEREN</button>' +
+      '<button class="button ghost" id="toggleCompleteRoomSolidBtn" type="button" disabled>GRAU SICHTBAR</button>' +
+      '<button class="button ghost wide" id="exportCompleteRoomBtn" type="button" disabled>BLENDER-EXPORT · OBJ + MTL + JSON ↓</button>' +
+    '</div>' +
+    '<label class="room-toggle-row"><input type="checkbox" id="includeRoomCeiling" checked> Decke erzeugen, wenn sie markiert ist</label>' +
+    '<div id="room3DViewport"><div class="room-view-empty">Noch keine 3D-Szene erstellt.<br>Erst alle Raumteile markieren, dann „Kompletten 3D-Raum erstellen“ klicken.</div></div>' +
+    '<div class="section-title">RAUMANALYSE</div>' +
+    '<div id="roomAnalysisResults">Noch keine Analyse. Die Analyse prüft deine markierten Bereiche, Raummaße, fehlende Bauteile und die Qualität des 3D-Blockouts.</div>' +
+    '<div class="room-builder-status" id="completeRoomStatus">Workflow: Foto laden → KI-Erkennung / manuelle Markierungen → Markierungen korrigieren → 3D-Raum erstellen → Analyse → Blender-Export.</div>' +
+    '<p class="hint">Ein einzelnes Pre-Render-Foto enthält keine vollständigen Tiefeninformationen. Möbel-Tiefe und verdeckte Rückseiten werden deshalb geschätzt und müssen in Blender kontrolliert werden.</p>';
+  $('tab-ai').appendChild(builder);
+
+  const room3D={THREE:null,OrbitControls:null,renderer:null,scene:null,camera:null,controls:null,group:null,generated:false,solid:false,map:null,analysis:null,geometrySignature:''};
+  const W=()=>Math.max(.1,Number($('roomWidth').value)||4);
+  const D=()=>Math.max(.1,Number($('roomDepth').value)||5);
+  const H=()=>Math.max(.1,Number($('roomHeight').value)||2.4);
+  const reportStatus=s=>$('completeRoomStatus').textContent=s;
+  function getCounts(){
+    const c={floor:0,wall:0,object:0,door:0,window:0,ceiling:0,stairs:0,light:0,interactable:0,obstacle:0};
+    for(const r of state.regions)if(c[r.type]!==undefined)c[r.type]++;
+    return c;
+  }
+  function solveLinear8(rows){
+    const a=rows.map(r=>r.slice());
+    for(let col=0;col<8;col++){
+      let p=col;for(let r=col+1;r<8;r++)if(Math.abs(a[r][col])>Math.abs(a[p][col]))p=r;
+      if(Math.abs(a[p][col])<1e-10)throw new Error('Bodenfläche ist für die Perspektivberechnung zu schmal.');
+      [a[col],a[p]]=[a[p],a[col]];
+      const d=a[col][col];for(let j=col;j<9;j++)a[col][j]/=d;
+      for(let r=0;r<8;r++){if(r===col)continue;const f=a[r][col];for(let j=col;j<9;j++)a[r][j]-=f*a[col][j];}
+    }
+    return a.map(r=>r[8]);
+  }
+  function makeHomography(src,dst){
+    const rows=[];
+    for(let i=0;i<4;i++){
+      const x=src[i].x,y=src[i].y,u=dst[i].x,v=dst[i].y;
+      rows.push([x,y,1,0,0,0,-u*x,-u*y,u]);
+      rows.push([0,0,0,x,y,1,-v*x,-v*y,v]);
+    }
+    return {h:solveLinear8(rows)};
+  }
+  function applyH(map,p){
+    if(!map)return{x:p.x/10,y:p.y/10};
+    const h=map.h,den=h[6]*p.x+h[7]*p.y+1;
+    if(Math.abs(den)<1e-9)return{x:p.x/10,y:p.y/10};
+    return{x:(h[0]*p.x+h[1]*p.y+h[2])/den,y:(h[3]*p.x+h[4]*p.y+h[5])/den};
+  }
+  function floorQuad(region){
+    const pts=(region?.points||[]).filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y));
+    if(pts.length<4)return null;
+    const q=[
+      pts.reduce((a,b)=>a.x+a.y<=b.x+b.y?a:b),
+      pts.reduce((a,b)=>a.y-a.x<=b.y-b.x?a:b),
+      pts.reduce((a,b)=>a.x+a.y>=b.x+b.y?a:b),
+      pts.reduce((a,b)=>a.y-a.x>=b.y-b.x?a:b)
+    ];
+    return new Set(q.map(p=>p.x.toFixed(2)+':'+p.y.toFixed(2))).size===4?q:null;
+  }
+  function makeFloorMap(){
+    const f=state.regions.find(r=>r.type==='floor'&&r.points?.length>=3);
+    if(!f)return null;
+    const q=floorQuad(f);if(!q)return null;
+    const plane=[{x:0,y:0},{x:100,y:0},{x:100,y:100},{x:0,y:100}];
+    return {floorId:f.id,toGround:makeHomography(q,plane),toImage:makeHomography(plane,q),quad:q};
+  }
+  function imageToGround(xPct,yPct,map=room3D.map){return map?applyH(map.toGround,{x:xPct*10,y:yPct*10}):{x:xPct,y:yPct};}
+  function groundToImage(x,y,map=room3D.map){return map?applyH(map.toImage,{x:x,y:y}):{x:x*10,y:y*10};}
+  function imageToWorld(p){
+    const g=imageToGround(p.x/10,p.y/10);
+    return{x:(g.x/100-.5)*W(),z:(g.y/100-.5)*D()};
+  }
+  function bottomSegment(points){
+    if(!Array.isArray(points)||points.length<2)return null;
+    const s=points.slice().sort((a,b)=>b.y-a.y),a=s[0];
+    let b=s[1];
+    for(const p of s.slice(1))if(Math.hypot(p.x-a.x,p.y-a.y)>Math.hypot(b.x-a.x,b.y-a.y))b=p;
+    return[a,b];
+  }
+  function estimateHeight(r){
+    if(Number(r.collisionHeight)>0)return Number(r.collisionHeight);
+    if(r.type==='door')return 2.05;
+    if(r.type==='window')return 1.0;
+    if(r.type==='wall'||r.type==='ceiling')return H();
+    if(r.type==='object'){
+      const label=(r.name+' '+(r.aiLabel||'')).toLowerCase();
+      if(/bookcase|shelf|wardrobe|regal|schrank|refrigerator|kühlschrank/.test(label))return 1.9;
+      if(/radiator|heizung/.test(label))return 1.15;
+      if(/desk|table|tisch|kommode/.test(label))return .78;
+      if(/chair|stuhl/.test(label))return .9;
+      return 1.0;
+    }
+    return .8;
+  }
+  async function getThree(){
+    if(room3D.THREE&&room3D.OrbitControls)return;
+    const mods=await Promise.all([import('three'),import('three/addons/controls/OrbitControls.js')]);
+    room3D.THREE=mods[0];room3D.OrbitControls=mods[1].OrbitControls;
+  }
+  function materialFor(THREE,type){
+    const colors={floor:0x858d87,wall:0x9aa19b,object:0x777f79,door:0x9b9f99,window:0x9ea9a3,ceiling:0x6f7772,stairs:0x888f89,light:0xb8b8a0,interactable:0xb6b6a8,obstacle:0x818982};
+    return new THREE.MeshStandardMaterial({color:colors[type]||0x858d87,roughness:.88,metalness:0,transparent:!room3D.solid,opacity:room3D.solid?1:.42,depthWrite:!!room3D.solid,side:THREE.DoubleSide});
+  }
+  function initViewer(THREE,OrbitControls){
+    if(room3D.renderer)return;
+    const host=$('room3DViewport');host.innerHTML='';
+    room3D.renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
+    room3D.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+    room3D.renderer.setSize(host.clientWidth||360,host.clientHeight||280,false);
+    room3D.renderer.setClearColor(0x101713,1);room3D.renderer.outputColorSpace=THREE.SRGBColorSpace;
+    host.appendChild(room3D.renderer.domElement);
+    room3D.scene=new THREE.Scene();room3D.scene.background=new THREE.Color(0x101713);
+    room3D.camera=new THREE.PerspectiveCamera(42,(host.clientWidth||360)/(host.clientHeight||280),.01,300);
+    room3D.scene.add(new THREE.HemisphereLight(0xe4eee7,0x353c35,2.1));
+    const key=new THREE.DirectionalLight(0xffffff,2.1);key.position.set(-5,9,7);room3D.scene.add(key);
+    const fill=new THREE.DirectionalLight(0xb9cbb9,.75);fill.position.set(5,5,-5);room3D.scene.add(fill);
+    room3D.controls=new OrbitControls(room3D.camera,room3D.renderer.domElement);
+    room3D.controls.enableDamping=true;
+    const grid=new THREE.GridHelper(Math.max(W(),D())*1.6,24,0x58685d,0x344137);grid.position.y=-.012;room3D.scene.add(grid);
+    const animate=()=>{if(!room3D.renderer)return;requestAnimationFrame(animate);room3D.controls?.update();room3D.renderer.render(room3D.scene,room3D.camera);};
+    animate();window.addEventListener('resize',resizeViewer);
+  }
+  function resizeViewer(){
+    if(!room3D.renderer||!room3D.camera)return;
+    const host=$('room3DViewport'),w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);
+    room3D.renderer.setSize(w,h,false);room3D.camera.aspect=w/h;room3D.camera.updateProjectionMatrix();
+  }
+  function fitViewer(){
+    const max=Math.max(W(),D(),H(),2);
+    room3D.controls.target.set(0,H()*.42,0);
+    room3D.camera.position.set(max*1.25,max,max*1.45);
+    room3D.camera.far=max*30;room3D.camera.updateProjectionMatrix();room3D.controls.update();
+  }
+  function addMesh(THREE,group,region,type,geometry,pos,angle=0){
+    const m=new THREE.Mesh(geometry,materialFor(THREE,type));
+    m.name=safeName(region?.name||type);m.userData.sourceId=region?.id||'room-shell';m.userData.regionType=type;
+    m.position.copy(pos);m.rotation.y=angle;m.castShadow=true;m.receiveShadow=true;group.add(m);return m;
+  }
+  function polygonShape(THREE,points){
+    const shape=new THREE.Shape();
+    const world=points.map(imageToWorld);
+    if(world.length<3)return null;
+    world.forEach((p,i)=>{if(i===0)shape.moveTo(p.x,-p.z);else shape.lineTo(p.x,-p.z);});
+    shape.closePath();return shape;
+  }
+  function addFloor(THREE,group,r){
+    const shape=polygonShape(THREE,r.points);if(!shape)return;
+    const geo=new THREE.ExtrudeGeometry(shape,{depth:.07,bevelEnabled:false,steps:1,curveSegments:1});geo.rotateX(-Math.PI/2);geo.computeVertexNormals();
+    addMesh(THREE,group,r,'floor',geo,new THREE.Vector3(0,0,0));
+  }
+  function addCeiling(THREE,group,r){
+    const shape=polygonShape(THREE,r.points);if(!shape)return;
+    const geo=new THREE.ShapeGeometry(shape,1);geo.rotateX(-Math.PI/2);geo.translate(0,H(),0);geo.computeVertexNormals();
+    addMesh(THREE,group,r,'ceiling',geo,new THREE.Vector3(0,0,0));
+  }
+  function addWall(THREE,group,r,type){
+    const seg=bottomSegment(r.points);if(!seg)return;
+    const a=imageToWorld(seg[0]),b=imageToWorld(seg[1]),dx=b.x-a.x,dz=b.z-a.z;
+    const width=Math.max(.12,Math.hypot(dx,dz)),angle=-Math.atan2(dz,dx);
+    let height=type==='wall'?Math.min(H(),Math.max(1.5,estimateHeight(r))):estimateHeight(r);
+    let bottom=type==='window'?.75:0,thick=type==='wall'?.14:.08;
+    if(type==='door')height=Math.min(2.2,Math.max(1.7,height));
+    const geo=new THREE.BoxGeometry(width,height,thick);
+    addMesh(THREE,group,r,type,geo,new THREE.Vector3((a.x+b.x)/2,bottom+height/2,(a.z+b.z)/2),angle);
+  }
+  function addObject(THREE,group,r,type){
+    const seg=bottomSegment(r.points);if(!seg)return;
+    const a=imageToWorld(seg[0]),b=imageToWorld(seg[1]),dx=b.x-a.x,dz=b.z-a.z;
+    const width=Math.max(.18,Math.hypot(dx,dz)),height=estimateHeight(r),depth=Math.max(.2,Math.min(1.6,width*.36));
+    const angle=-Math.atan2(dz,dx);
+    const x=(a.x+b.x)/2-Math.sin(angle)*depth/2,z=(a.z+b.z)/2-Math.cos(angle)*depth/2;
+    const geo=new THREE.BoxGeometry(width,height,depth);
+    addMesh(THREE,group,r,type,geo,new THREE.Vector3(x,height/2,z),angle);
+  }
+  function addStairs(THREE,group,r){
+    const seg=bottomSegment(r.points);if(!seg)return;
+    const a=imageToWorld(seg[0]),b=imageToWorld(seg[1]),dx=b.x-a.x,dz=b.z-a.z;
+    const width=Math.max(.4,Math.hypot(dx,dz)),angle=-Math.atan2(dz,dx),steps=6,run=Math.max(.9,Math.min(2.4,D()*.38)),rise=Math.min(.18,H()*.09);
+    for(let i=0;i<steps;i++){
+      const dep=run/steps,h=rise*(i+1),geo=new THREE.BoxGeometry(width,h,dep);
+      const x=(a.x+b.x)/2-Math.sin(angle)*(i+.5)*dep,z=(a.z+b.z)/2-Math.cos(angle)*(i+.5)*dep;
+      addMesh(THREE,group,r,'stairs',geo,new THREE.Vector3(x,h/2,z),angle);
+    }
+  }
+  function addPoint(THREE,group,r,type){
+    const p={x:r.points.reduce((s,v)=>s+v.x,0)/r.points.length,y:r.points.reduce((s,v)=>s+v.y,0)/r.points.length};
+    const world=imageToWorld(p),geo=new THREE.SphereGeometry(type==='light'?.10:.13,10,8);
+    addMesh(THREE,group,r,type,geo,new THREE.Vector3(world.x,type==='light'?H()*.86:.18,world.z));
+  }
+  function clearGroup(){
+    if(!room3D.group||!room3D.scene)return;
+    room3D.scene.remove(room3D.group);
+    room3D.group.traverse(o=>{if(o.isMesh){o.geometry?.dispose();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material?.dispose();}});
+    room3D.group=null;
+  }
+  function signature(){
+    return JSON.stringify({w:W(),d:D(),h:H(),regions:state.regions.map(r=>({id:r.id,type:r.type,points:r.points,height:r.collisionHeight,name:r.name}))});
+  }
+  async function buildRoom(){
+    if(!state.imageFile){reportStatus('Bitte zuerst ein Raumfoto laden.');return;}
+    if(!state.regions.length){reportStatus('Noch keine Flächen markiert. Erstelle zuerst Markierungen oder starte die KI-Raumerkennung.');return;}
+    const button=$('buildCompleteRoomBtn');button.disabled=true;button.textContent='BAUE 3D-SZENE …';
+    try{
+      await getThree();const THREE=room3D.THREE,OrbitControls=room3D.OrbitControls;
+      room3D.map=makeFloorMap();initViewer(THREE,OrbitControls);clearGroup();
+      const group=new THREE.Group();group.name='Secret_Tales_Complete_Room';
+      const floors=state.regions.filter(r=>r.type==='floor'&&r.points?.length>=3);
+      if(floors.length)floors.forEach(r=>addFloor(THREE,group,r));
+      else{
+        const s=new THREE.Shape();s.moveTo(-W()/2,-D()/2);s.lineTo(W()/2,-D()/2);s.lineTo(W()/2,D()/2);s.lineTo(-W()/2,D()/2);s.closePath();
+        const g=new THREE.ExtrudeGeometry(s,{depth:.07,bevelEnabled:false});g.rotateX(-Math.PI/2);
+        addMesh(THREE,group,null,'floor',g,new THREE.Vector3(0,0,0));
+      }
+      for(const r of state.regions){
+        if(!Array.isArray(r.points)||r.points.length<3||r.type==='floor')continue;
+        if(r.type==='ceiling'){if($('includeRoomCeiling').checked)addCeiling(THREE,group,r);}
+        else if(['wall','door','window'].includes(r.type))addWall(THREE,group,r,r.type);
+        else if(['object','obstacle'].includes(r.type))addObject(THREE,group,r,r.type);
+        else if(r.type==='stairs')addStairs(THREE,group,r);
+        else if(['light','interactable'].includes(r.type))addPoint(THREE,group,r,r.type);
+      }
+      room3D.group=group;room3D.scene.add(group);room3D.generated=true;room3D.solid=false;room3D.geometrySignature=signature();
+      fitViewer();
+      $('toggleCompleteRoomSolidBtn').disabled=false;$('toggleCompleteRoomSolidBtn').textContent='GRAU SICHTBAR';
+      $('exportCompleteRoomBtn').disabled=false;
+      let meshCount=0;group.traverse(o=>{if(o.isMesh)meshCount++;});
+      reportStatus('3D-Blockout erstellt · '+state.regions.length+' Markierungen · '+meshCount+' Meshes. Mit Maus/Trackpad drehen und zoomen.');
+      runAnalysis(true);
+    }catch(error){
+      console.error(error);reportStatus('3D-Aufbau fehlgeschlagen: '+error.message);
+      $('roomAnalysisResults').innerHTML='<span class="analysis-bad">Fehler:</span> '+escapeHtml(error.message);
+    }finally{button.disabled=false;button.textContent='⬡ KOMPLETTEN 3D-RAUM ERSTELLEN';}
+  }
+  function runAnalysis(fromBuild=false){
+    const c=getCounts(),issues=[],suggestions=[],floor=state.regions.find(r=>r.type==='floor'&&r.points?.length>=3),map=makeFloorMap();
+    if(!floor){issues.push('Keine Bodenfläche markiert.');suggestions.push('Markiere den gesamten sichtbaren Boden als geschlossenes Polygon.');}
+    else if(!map){issues.push('Die Bodenfläche liefert kein eindeutiges perspektivisches Viereck.');suggestions.push('Bearbeite die Bodenfläche möglichst mit vier klaren Perspektivecken.');}
+    if(c.wall<2){issues.push('Weniger als zwei Wandflächen markiert.');suggestions.push('Markiere jede sichtbare Wandfläche getrennt, besonders Wandabschnitte mit verschiedenen Winkeln.');}
+    if(!c.ceiling)suggestions.push('Optional eine Decke markieren, damit der Raum-Blockout oben geschlossen werden kann.');
+    if(!c.object)suggestions.push('Möbel einzeln markieren: Regal, Heizung, Schreibtisch, Stuhl und weitere sichtbare Objekte.');
+    const noHeights=state.regions.filter(r=>['object','wall','door','window','obstacle'].includes(r.type)&&!(Number(r.collisionHeight)>0));
+    if(noHeights.length)suggestions.push(noHeights.length+' Markierung(en) haben keine explizite Höhe. Ergänze die Höhe im Feld „Kollisionshöhe“.');
+    const ai=state.regions.filter(r=>String(r.source||'').includes('ai')).length,manual=state.regions.length-ai;
+    const ready=!!floor&&!!map&&c.wall>=2&&c.object>=1;
+    const analysis={
+      status:ready?'3D-BLOCKOUT BEREIT – MANUELLE PRÜFUNG EMPFOHLEN':'MARKIERUNGEN UNVOLLSTÄNDIG',
+      method:'Geometrie- und Markierungsanalyse. KI-Segmentierung stammt aus SegFormer; die Tiefen-/Objektschätzung ist regelbasiert.',
+      counts:c,aiDetectedZones:ai,manualZones:manual,
+      roomDimensionsMeters:{width:W(),depth:D(),height:H()},
+      perspectiveFloorMapping:!!map,floorPerspectiveCorners:map?map.quad:null,
+      suggestedObjectHeights:state.regions.filter(r=>r.type==='object').map(r=>({name:r.name,heightMeters:estimateHeight(r),sourceHeight:Number(r.collisionHeight)>0?'user-set':'estimated'})),
+      issues,suggestions,
+      limitations:'Aus einem einzelnen Pre-Render-Foto lassen sich verdeckte Rückseiten, exakte Tiefe und Kameraintrinsics nicht sicher rekonstruieren. Möbel werden als Proxy-Körper angelegt. Werte bitte in Blender kontrollieren.',
+      generatedAt:new Date().toISOString()
+    };
+    room3D.analysis=analysis;
+    const countText=Object.entries(c).filter(([,n])=>n).map(([k,n])=>k+': '+n).join(' · ')||'Noch keine Zonen';
+    let html='<b class="'+(ready?'analysis-good':'analysis-warn')+'">'+escapeHtml(analysis.status)+'</b><br>';
+    html+='<b>Zonen:</b> '+escapeHtml(countText)+'<br><b>Quelle:</b> '+ai+' KI · '+manual+' manuell<br>';
+    html+='<b>Raummaße:</b> '+W().toFixed(2)+' × '+D().toFixed(2)+' × '+H().toFixed(2)+' m<br>';
+    html+='<b>Perspektiv-Bodenmapping:</b> '+(map?'<span class="analysis-good">Viereck erkannt</span>':'<span class="analysis-warn">Fallback aktiv</span>');
+    if(issues.length)html+='<br><br><span class="analysis-bad"><b>Prüfen:</b></span><br>• '+issues.map(escapeHtml).join('<br>• ');
+    if(suggestions.length)html+='<br><br><b>Verbesserungsvorschläge:</b><br>• '+suggestions.map(escapeHtml).join('<br>• ');
+    html+='<br><br><span class="analysis-warn">Hinweis:</span> '+escapeHtml(analysis.limitations);
+    $('roomAnalysisResults').innerHTML=html;
+    if(!fromBuild)reportStatus('Analyse abgeschlossen · '+issues.length+' Prüfpunkte · '+suggestions.length+' Verbesserungsvorschläge.');
+    return analysis;
+  }
+  function setRoomSolid(solid){
+    room3D.solid=!!solid;
+    if(room3D.group)room3D.group.traverse(o=>{
+      if(!o.isMesh)return;
+      o.material.transparent=!room3D.solid;o.material.opacity=room3D.solid?1:.42;
+      o.material.depthWrite=room3D.solid;o.material.needsUpdate=true;
+    });
+    $('toggleCompleteRoomSolidBtn').textContent=room3D.solid?'TRANSPARENT':'GRAU SICHTBAR';
+  }
+  function exportObj(){
+    if(!room3D.group)throw new Error('Bitte zuerst den kompletten 3D-Raum erstellen.');
+    room3D.group.updateMatrixWorld(true);
+    const obj=['mtllib room.mtl'],mtl=new Map();let offset=1;
+    room3D.group.traverse(mesh=>{
+      if(!mesh.isMesh||!mesh.geometry)return;
+      const geo=mesh.geometry.index?mesh.geometry.toNonIndexed():mesh.geometry.clone();
+      const pos=geo.getAttribute('position'),matName='mat_'+safeName(mesh.userData.regionType||'room');
+      const color=mesh.material?.color?mesh.material.color.clone():new room3D.THREE.Color(0x858d87);
+      if(!mtl.has(matName))mtl.set(matName,['newmtl '+matName,'Ka 0.18 0.18 0.18','Kd '+color.r.toFixed(4)+' '+color.g.toFixed(4)+' '+color.b.toFixed(4),'Ks 0.04 0.04 0.04','Ns 12.0000','illum 2','d '+(room3D.solid?1:.55).toFixed(3),''].join('\n'));
+      obj.push('o '+safeName(mesh.name||'room-part'),'usemtl '+matName);
+      for(let i=0;i<pos.count;i++){
+        const v=new room3D.THREE.Vector3().fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld);
+        obj.push('v '+v.x.toFixed(6)+' '+v.y.toFixed(6)+' '+v.z.toFixed(6));
+      }
+      const indices=geo.index?geo.index.array:Array.from({length:pos.count},(_,i)=>i);
+      for(let i=0;i+2<indices.length;i+=3)obj.push('f '+(offset+indices[i])+' '+(offset+indices[i+1])+' '+(offset+indices[i+2]));
+      offset+=pos.count;geo.dispose();
+    });
+    return{obj:obj.join('\n')+'\n',mtl:Array.from(mtl.values()).join('\n')+'\n'};
+  }
+  async function exportCompleteRoom(){
+    try{
+      const data=exportObj(),zip=new JSZip();
+      zip.file('Blender/Secret-Tales-Room.obj',data.obj);
+      zip.file('Blender/room.mtl',data.mtl);
+      zip.file('Analysis/room-analysis.json',JSON.stringify(room3D.analysis||runAnalysis(true),null,2));
+      zip.file('Scene/room-setup.json',JSON.stringify({
+        format:'secret-tales-room-blockout',version:'0.4',
+        dimensionsMeters:{width:W(),depth:D(),height:H()},perspectiveFloorMapping:!!room3D.map,
+        regions:state.regions.map(r=>({...r,generatedMesh:undefined})),
+        geometryNote:'OBJ enthält maßstäbliche Blockout-Geometrie. Objekt-Tiefen sind geschätzt und zu prüfen.'
+      },null,2));
+      if(state.imageFile)zip.file('Reference/'+safeName(state.imageFile.name),await state.imageFile.arrayBuffer());
+      zip.file('Blender/IMPORT_README.txt','SECRET TALES · COMPLETE ROOM BLOCKOUT\n\nImportiere Blender/Secret-Tales-Room.obj über Datei > Importieren > Wavefront (.obj). room.mtl muss im selben Ordner liegen.\nEinheit: Meter. Boden, Wände, Türen/Fenster und Möbel-Proxys sind enthalten.\nAnalyse: Analysis/room-analysis.json. Polygone: Scene/room-setup.json.\nEinzelbilder liefern keine vollständige Tiefeninformation; Objekt-Rückseiten und Möbeltiefen sind geschätzt.\n');
+      const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:6}});
+      const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Secret-Tales-Complete-Room-Blender.zip';
+      document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2500);
+      reportStatus('Komplette Szene exportiert · OBJ + MTL + Analyse + Referenzfoto.');
+    }catch(error){console.error(error);reportStatus('Export fehlgeschlagen: '+error.message);}
+  }
+
+  isPlayerPositionValid=function(x,y){
+    if(!room3D.map)room3D.map=makeFloorMap();
+    const img=groundToImage(x,y);
+    if(!Number.isFinite(img.x)||!Number.isFinite(img.y)||x<1||x>99||y<1||y>99||img.x<0||img.x>100||img.y<0||img.y>100)return false;
+    const p={x:img.x*10,y:img.y*10};
+    const floors=state.regions.filter(r=>r.walkable===true||r.type==='floor'||r.type==='stairs');
+    const blockers=state.regions.filter(r=>r.collision===true||['wall','object','obstacle','door','window'].includes(r.type));
+    if(floors.length&&!floors.some(r=>pointInsidePolygon(p,r.points)))return false;
+    if(blockers.some(r=>pointInsidePolygon(p,r.points)))return false;
+    return true;
+  };
+  findPlayableSpawn=function(){
+    room3D.map=makeFloorMap();
+    const start=imageToGround(Number(state.kiko.x)||50,Number(state.kiko.y)||72);
+    if(isPlayerPositionValid(start.x,start.y))return{x:start.x,y:start.y};
+    for(let radius=0;radius<=60;radius+=2.5){
+      for(let y=Math.max(2,start.y-radius);y<=Math.min(98,start.y+radius);y+=2.5){
+        for(let x=Math.max(2,start.x-radius);x<=Math.min(98,start.x+radius);x+=2.5){
+          if(isPlayerPositionValid(x,y))return{x,y};
+        }
+      }
+    }
+    return{x:50,y:80};
+  };
+  function fitCharacterCamera(){
+    if(!state.model||!threeCamera)return;
+    const height=Math.max(.5,(state.model.userData.baseHeight||1.8)*(state.model.scale?.y||1));
+    const fov=(threeCamera.fov||32)*Math.PI/180;
+    const distance=height/(2*Math.tan(fov/2))*1.34;
+    threeCamera.position.set(0,height*.70,distance);
+    threeCamera.lookAt(0,height*.49,0);
+    threeCamera.near=.01;threeCamera.far=Math.max(50,distance*12);threeCamera.updateProjectionMatrix();
+  }
+  const oldResizeKiko=resizeKiko;
+  resizeKiko=function(){oldResizeKiko();fitCharacterCamera();};
+  const oldSetKikoScale=setKikoScale;
+  setKikoScale=function(){oldSetKikoScale();fitCharacterCamera();};
+  refreshPlayerSprite=function(){
+    const img=groundToImage(state.player.x,state.player.y);
+    state.kiko.x=Math.max(0,Math.min(100,img.x));state.kiko.y=Math.max(0,Math.min(100,img.y));
+    kikoMarker.style.left=state.kiko.x+'%';kikoMarker.style.top=state.kiko.y+'%';
+    $('kikoX').value=Math.round(state.kiko.x);$('kikoY').value=Math.round(state.kiko.y);
+    const depth=Math.max(0,Math.min(1,(state.player.y-5)/90)),scale=.64+depth*.58;
+    kikoMarker.style.transform='translate(-50%,-100%) scale('+scale.toFixed(3)+')';
+    kikoMarker.style.zIndex=String(20+Math.round(state.player.y));
+    if(state.model)state.model.rotation.y=Math.PI-(Number(state.player.angle)||0);
+  };
+  testLoop=function(now){
+    if(!state.testMode){testRaf=0;return;}
+    const dt=Math.min(.05,Math.max(0,(now-testLastTime)/1000));testLastTime=now;
+    const k=state.testKeys,turn=(k.right?1:0)-(k.left?1:0),throttle=(k.up?1:0)-(k.down?1:0),running=!!k.run&&throttle>0;
+    if(turn!==0){
+      const turnRate=throttle===0?2.0:(running?1.05:1.25);
+      state.player.angle=(Number(state.player.angle)||0)+turn*turnRate*dt;
+      state.player.angle=((state.player.angle%(Math.PI*2))+(Math.PI*2))%(Math.PI*2);
+    }
+    let moved=false;
+    if(throttle!==0){
+      const speed=throttle>0?(running?2.25:1.35):.92,yaw=Number(state.player.angle)||0;
+      const dx=Math.sin(yaw)*speed*dt/W()*100,dy=-Math.cos(yaw)*speed*dt/D()*100;
+      const ox=state.player.x,oy=state.player.y,nx=ox+dx*throttle,ny=oy+dy*throttle;
+      if(isPlayerPositionValid(nx,ny)){state.player.x=nx;state.player.y=ny;}
+      else if(isPlayerPositionValid(nx,oy))state.player.x=nx;
+      else if(isPlayerPositionValid(ox,ny))state.player.y=ny;
+      moved=Math.hypot(state.player.x-ox,state.player.y-oy)>.001;
+    }
+    refreshPlayerSprite();
+    if(moved){
+      setPlayerAnimation(running?'run':'walk');stepAccumulator+=dt;
+      if(stepAccumulator>(running?.30:.50)){
+        playDemoSound(Math.random()>.5?'woodHard':'woodSoft',running?.32:.22);stepAccumulator=0;
+      }
+    }else{setPlayerAnimation('idle');stepAccumulator=0;}
+    testRaf=requestAnimationFrame(testLoop);
+  };
+
+  $('buildCompleteRoomBtn').addEventListener('click',buildRoom);
+  $('analyzeCompleteRoomBtn').addEventListener('click',()=>runAnalysis(false));
+  $('toggleCompleteRoomSolidBtn').addEventListener('click',()=>setRoomSolid(!room3D.solid));
+  $('exportCompleteRoomBtn').addEventListener('click',exportCompleteRoom);
+  const previousRenderRegions=renderRegions;
+  renderRegions=function(){
+    previousRenderRegions();
+    if(room3D.generated&&signature()!==room3D.geometrySignature)reportStatus('Markierungen geändert · bitte 3D-Szene neu erstellen.');
+  };
+  ['roomWidth','roomDepth','roomHeight'].forEach(id=>$(id).addEventListener('change',()=>{if(room3D.generated)reportStatus('Raummaße geändert · 3D-Szene neu erstellen.');}));
+  $('imageInput').addEventListener('change',()=>{room3D.map=null;reportStatus('Neues Bild geladen · Markierungen prüfen und 3D-Szene neu erstellen.');});
+  runAnalysis(false);
+})();
