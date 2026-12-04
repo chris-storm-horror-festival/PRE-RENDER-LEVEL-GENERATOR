@@ -807,8 +807,12 @@
   }
   async function getThree(){
     if(room3D.THREE&&room3D.OrbitControls)return;
-    const mods=await Promise.all([import('three'),import('three/addons/controls/OrbitControls.js')]);
-    room3D.THREE=mods[0];room3D.OrbitControls=mods[1].OrbitControls;
+    const [THREE,controls]=await Promise.all([
+      import('https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js'),
+      import('https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/controls/OrbitControls.js')
+    ]);
+    room3D.THREE=THREE;
+    room3D.OrbitControls=controls.OrbitControls;
   }
   function materialFor(THREE,type){
     const colors={floor:0x858d87,wall:0x9aa19b,object:0x777f79,door:0x9b9f99,window:0x9ea9a3,ceiling:0x6f7772,stairs:0x888f89,light:0xb8b8a0,interactable:0xb6b6a8,obstacle:0x818982};
