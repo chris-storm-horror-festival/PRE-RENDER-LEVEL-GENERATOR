@@ -29,7 +29,7 @@
       setStatus('Gebäudegenerator-URL fehlt. Bitte Seite neu laden.');
       return;
     }
-    const opened = window.open(target, '_blank');
+    const opened = window.open(target, 'SecretTalesBuildingLab', 'popup=yes,width=1500,height=1000,resizable=yes,scrollbars=yes');
     if (opened) { try { opened.opener = null; } catch (_) {} }
     else setStatus('Safari hat das neue Fenster blockiert. Bitte Pop-ups für diese GitHub-Pages-Seite erlauben.');
   });
