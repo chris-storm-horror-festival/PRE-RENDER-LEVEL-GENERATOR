@@ -51,3 +51,27 @@ The SegFormer semantic model is trained on the ADE20K label set. It can identify
 `https://chris-storm-horror-festival.github.io/PRE-RENDER-LEVEL-GENERATOR/`
 
 First use requires internet access for the editor core ZIP, JSZip, Three.js and the optional Transformers.js model weights.
+
+
+## Meshy AI Proxy einrichten
+
+Das **PS1 Low-Poly Building Studio** nutzt Meshy Image-to-3D, Model Edit und Retexture. Es benötigt einen sicheren Cloudflare Worker als Proxy, damit der Meshy API-Key niemals im Browser oder in GitHub Pages liegt.
+
+1. Lege bei Meshy einen API-Key an.
+2. Erstelle bei Cloudflare einen API-Token mit Berechtigungen zum Verwalten/Deployen von Workers und notiere deine Account-ID.
+3. Öffne im GitHub-Repository **Settings → Secrets and variables → Actions** und lege diese drei Repository-Secrets an: `MESHY_API_KEY`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
+4. Öffne **Actions → Deploy Meshy API Proxy → Run workflow**.
+5. Nach erfolgreichem Deploy lautet die Worker-Adresse normalerweise `https://secret-tales-meshy-proxy.<dein-cloudflare-subdomain>.workers.dev`. Trage diese Adresse im AI Studio unter **API-Verbindung einrichten** ein und teste die Verbindung.
+
+Der Worker akzeptiert nur die GitHub-Pages-Origin dieser Anwendung (plus localhost für lokale Tests). Der Meshy-Key wird als Cloudflare Worker Secret gespeichert. Er darf nicht in HTML, JavaScript, GitHub-Dateien oder Chat-Nachrichten eingetragen werden.
+
+### Ablauf und Einschränkungen
+- Ein einzelnes Gebäudefoto startet Meshy Image-to-3D. Die Geometrie wird untexturiert erzeugt und auf eine niedrige Ziel-Flächenzahl remesht, damit Chat-Formänderungen möglich bleiben.
+- Anschließend nutzt Retexture das hochgeladene Originalbild als Front-Referenz. Das fertige GLB wird im Browser mit PS1-ähnlicher, maximal 512 Pixel großer Pixeltextur dargestellt und exportiert.
+- Der Chat kann Formänderungen über Meshy Model Edit anfordern. Nach jeder Formänderung wird die Fassade erneut anhand des ursprünglichen Fotos texturiert.
+- Textur-/Farbänderungen werden als separate Meshy-Retexture-Aufgabe mit Textanweisung ausgeführt.
+- Eine einzelne Aufnahme enthält keine echte Information über die Rückseite. Nicht sichtbare Bauteile werden von der 3D-KI geschätzt. Die Textur ist eine KI-gestützte Rekonstruktion anhand des Fotos, keine garantierte pixelgenaue Projektion.
+- Meshy-Aufgaben verbrauchen abhängig von Modell und Operation Credits. Die Meshy-Ausgabe ist ein temporär signierter Download-Link; exportiere dein GLB nach Fertigstellung.
+
+Standalone Studio:
+`https://chris-storm-horror-festival.github.io/PRE-RENDER-LEVEL-GENERATOR/mesh-ai-studio.html`
