@@ -351,10 +351,15 @@
     modelPreview.renderer.setSize(w,h,false);modelPreview.camera.aspect=w/h;modelPreview.camera.updateProjectionMatrix();
   }
   function syncModelTools(){
+    if(!modelPanel.isConnected)$('regionEditor').appendChild(modelPanel);
     const region=selectedModelRegion();modelPanel.style.display=region?'block':'none';
     if(!region){stopMaskPaint();maskCtx.clearRect(0,0,1000,1000);return;}
     if(maskPaintEnabled&&maskPaintRegionId!==region.id)stopMaskPaint();
-    drawMaskOverlay();refreshObjectPreview();
+    drawMaskOverlay();
+    refreshObjectPreview().catch(error=>{
+      console.error('Model preview sync failed',error);
+      modelStatus('3D-Vorschau konnte nicht initialisiert werden: '+error.message);
+    });
   }
   async function generateSelectedModel(withTexture){
     const region=selectedModelRegion();
