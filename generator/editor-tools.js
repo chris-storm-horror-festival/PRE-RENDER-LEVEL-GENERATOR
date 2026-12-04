@@ -226,7 +226,7 @@
       const pos=geometry.getAttribute('position'),uvs=new Float32Array(pos.count*2);
       for(let i=0;i<pos.count;i++){
         const wx=pos.getX(i),wz=-pos.getY(i),gx=(wx/W()+.5)*100,gy=(wz/D()+.5)*100;
-        const image=groundToImage(gx,gy),uv=uvFromImagePoint(image,crop);
+        const image=groundToImage(gx,gy),uv=uvFromImagePoint({x:image.x*10,y:image.y*10},crop,meta.sourceImageSize);
         uvs[i*2]=uv[0];uvs[i*2+1]=uv[1];
       }
       geometry.setAttribute('uv',new THREE.BufferAttribute(uvs,2));geometry.rotateX(-Math.PI/2);
