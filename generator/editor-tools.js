@@ -363,8 +363,10 @@
     if(!Array.isArray(region.points)||region.points.length<3){modelStatus('Diese Markierung braucht mindestens drei Eckpunkte.');return;}
     try{
       $('generateSelectedRegion3D').disabled=true;$('generateSelectedRegionTexture').disabled=true;
-      room3D.map=makeFloorMap();
-      const depth=Math.max(.02,Number($('regionModelDepth').value)||.35);
+      modelStatus('3D-Geometrie wird berechnet …');
+      try{room3D.map=makeFloorMap();}catch(mapError){console.warn('Perspective floor mapping unavailable; use image-coordinate fallback',mapError);room3D.map=null;}
+      const depthFallback=region.type==='floor'?.12:.35;
+      const depth=Math.max(.02,Number($('regionModelDepth').value)||depthFallback);
       const angle=Math.max(-180,Math.min(180,Number($('regionModelAngle').value)||0));
       const placement=modelPlacement(region,{});
       pushUndo();
@@ -380,7 +382,6 @@
           region.generated3D.textureCrop=texture.crop;region.generated3D.texturePixelSize=texture.pixelSize;
           region.generated3D.textureGeneratedAt=texture.generatedAt;region.generated3D.textureSource=texture.sourceImage;
           region.generated3D.sourceImageSize=texture.imageSize;
-      region.generated3D.sourceImageSize=texture.imageSize;
         }catch(error){textureError=error;console.error('Photo texture generation failed; keeping gray 3D proxy',error);}
       }
       let previewError=null;
