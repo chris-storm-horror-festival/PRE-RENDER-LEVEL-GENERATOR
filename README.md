@@ -59,11 +59,11 @@ Das **PS1 Low-Poly Building Studio** nutzt Meshy Image-to-3D, Model Edit und Ret
 
 1. Lege bei Meshy einen API-Key an.
 2. Erstelle bei Cloudflare einen API-Token mit Berechtigungen zum Verwalten/Deployen von Workers und notiere deine Account-ID.
-3. Öffne im GitHub-Repository **Settings → Secrets and variables → Actions** und lege diese drei Repository-Secrets an: `MESHY_API_KEY`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
+3. Öffne im GitHub-Repository **Settings → Secrets and variables → Actions** und lege diese vier Repository-Secrets an: `MESHY_API_KEY`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` und `STUDIO_ACCESS_CODE` (ein eigenes langes Passwort für den Zugriff auf das Studio).
 4. Öffne **Actions → Deploy Meshy API Proxy → Run workflow**.
 5. Nach erfolgreichem Deploy lautet die Worker-Adresse normalerweise `https://secret-tales-meshy-proxy.<dein-cloudflare-subdomain>.workers.dev`. Trage diese Adresse im AI Studio unter **API-Verbindung einrichten** ein und teste die Verbindung.
 
-Der Worker akzeptiert nur die GitHub-Pages-Origin dieser Anwendung (plus localhost für lokale Tests). Der Meshy-Key wird als Cloudflare Worker Secret gespeichert. Er darf nicht in HTML, JavaScript, GitHub-Dateien oder Chat-Nachrichten eingetragen werden.
+Der Worker akzeptiert nur die GitHub-Pages-Origin dieser Anwendung (plus localhost für lokale Tests). Der Meshy-Key und der Studio-Zugangscode werden als Cloudflare Worker Secrets gespeichert. Sie dürfen nicht in HTML, JavaScript, GitHub-Dateien oder Chat-Nachrichten eingetragen werden. Der Zugangscode wird nur lokal im Browser gespeichert und beim Proxy-Aufruf als Header gesendet.
 
 ### Ablauf und Einschränkungen
 - Ein einzelnes Gebäudefoto startet Meshy Image-to-3D. Die Geometrie wird untexturiert erzeugt und auf eine niedrige Ziel-Flächenzahl remesht, damit Chat-Formänderungen möglich bleiben.
