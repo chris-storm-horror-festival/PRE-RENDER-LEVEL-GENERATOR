@@ -104,6 +104,8 @@ input[type=range]{width:100%;accent-color:var(--green)}
           <button id="analyzeBtn" class="primary" disabled>✦ SILHOUETTE ANALYSIEREN</button>
           <button id="resetBgBtn" class="small-btn" disabled>HINTERGRUND ZURÜCKSETZEN</button>
         </div>
+        <div class="row"><button id="aiAnalyzeBtn" class="primary" disabled>✧ KI-BAUTEILANALYSE · FRONT + SEITEN</button></div>
+        <div class="status" id="aiStatus">Optionale KI-Analyse: erkennt Gebäudeflächen, Treppen, Markisen, Fenster und Türen in allen hochgeladenen Ansichten. Beim ersten Start wird das Modell geladen.</div>
         <div class="status" id="analysisStatus">Lade ein Gebäudefoto hoch. Der Algorithmus erkennt den mit dem Bildrand verbundenen Hintergrund und isoliert die größte Gebäudefläche.</div>
         <div class="metrics">
           <div class="metric"><small>Konturpunkte</small><b id="metricPoints">–</b></div>
@@ -172,6 +174,7 @@ let uploadedImage=null,imageName='building',imageWidth=0,imageHeight=0,analysisC
 let imagePixels=null,foregroundMask=null,contour=[],bounds=null,bgColor=null,manualBackground=false,pickBackground=false;
 let generatedTexture=null,generatedTextureBlob=null,buildingMesh=null,buildingGroup=null,solidMode=false,analysisInfo=null;
 let currentMaterial=null,currentSideMaterial=null,openingCandidates=[];
+let aiPipelinePromise=null,aiSemanticViews={front:null,left:null,right:null,rear:null};
 
 function setStatus(id,message,type=''){
   const el=$(id);el.textContent=message;el.className='status'+(type?' '+type:'');
@@ -186,6 +189,17 @@ function drawPreview(){
   const canvas=$('imageCanvas'),ctx=canvas.getContext('2d');
   ctx.clearRect(0,0,canvas.width,canvas.height);
   ctx.drawImage(sourceCanvas,0,0);
+  if(aiSemanticViews.front?.features?.length){
+    ctx.save();ctx.lineWidth=Math.max(2,canvas.width/420);ctx.font='bold '+Math.max(11,canvas.width/55)+'px system-ui';
+    for(const feature of aiSemanticViews.front.features){
+      const b=feature.bounds;if(!b)continue;
+      const palette={stairs:'#e8b75b',stairway:'#e8b75b',step:'#e8b75b',awning:'#7bd5ca',canopy:'#7bd5ca',windowpane:'#86b8f1',door:'#86b8f1'};
+      const color=palette[feature.label]||'#e4e9e4';
+      ctx.strokeStyle=color;ctx.fillStyle=color;ctx.strokeRect(b.x,b.y,b.width,b.height);
+      ctx.fillText(feature.label+' '+Math.round(feature.confidence*100)+'%',b.x+3,Math.max(13,b.y-4));
+    }
+    ctx.restore();
+  }
   if(foregroundMask){
     const rgba=ctx.getImageData(0,0,canvas.width,canvas.height);
     for(let i=0;i<foregroundMask.length;i++){
@@ -214,7 +228,8 @@ function setLoadedImage(img,file){
   $('imageCanvas').classList.remove('hidden');$('emptyImage').classList.add('hidden');
   $('imageInfo').textContent=imageWidth+' × '+imageHeight+' px';
   $('tolerance').disabled=false;$('autoBgBtn').disabled=false;$('pickBgBtn').disabled=false;
-  $('analyzeBtn').disabled=false;$('resetBgBtn').disabled=false;
+  $('analyzeBtn').disabled=false;$('resetBgBtn').disabled=false;$('aiAnalyzeBtn').disabled=false;
+  aiSemanticViews.front=null;stairCandidate=null;awningCandidate=null;
   $('generateBtn').disabled=true;$('exportBtn').disabled=true;$('webpBtn').disabled=true;
   foregroundMask=null;contour=[];bounds=null;bgColor=null;manualBackground=false;pickBackground=false;generatedTexture=null;generatedTextureBlob=null;solidMode=false;
   $('metricPoints').textContent='–';$('metricArea').textContent='–';
@@ -287,7 +302,8 @@ async function loadAuxiliaryView(slot,file){
     });
     URL.revokeObjectURL(url);
     const prepared=segmentAuxiliaryImage(img);
-    auxiliaryViews[slot]={...prepared,fileName:file.name,canvas:prepared.canvas};
+    auxiliaryViews[slot]={...prepared,fileName:file.name,canvas:prepared.canvas,image:img};
+    aiSemanticViews[slot]=null;
     $(statusId).textContent='Erkannt · '+prepared.bounds.width+'×'+prepared.bounds.height+' px';
     updateSideDepthEstimate();
     setStatus('geometryStatus',slot==='rear'?'Rückansicht erkannt und als eigene Textur vorbereitet.':'Seitenansicht erkannt und als eigene Textur vorbereitet.','good');
@@ -497,6 +513,128 @@ $('tolerance').addEventListener('input',()=>{
 });
 $('tolerance').addEventListener('change',()=>{if(imagePixels)analyzeBuilding();});
 $('analyzeBtn').addEventListener('click',()=>analyzeBuilding());
+const AI_MODEL_ID='Xenova/segformer-b0-finetuned-ade-512-512';
+async function getBuildingSegmenter(){
+  if(!aiPipelinePromise){
+    aiPipelinePromise=(async()=>{
+      const mod=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
+      return await mod.pipeline('image-segmentation',AI_MODEL_ID);
+    })().catch(error=>{aiPipelinePromise=null;throw error;});
+  }
+  return aiPipelinePromise;
+}
+function getRawMaskBounds(rawMask,targetW,targetH){
+  const mw=Number(rawMask?.width),mh=Number(rawMask?.height),data=rawMask?.data;
+  if(!mw||!mh||!data?.length)return null;
+  const channels=Number(rawMask.channels)||Math.max(1,Math.round(data.length/(mw*mh)));
+  let minX=mw,minY=mh,maxX=-1,maxY=-1,area=0;
+  const threshold=96;
+  for(let y=0;y<mh;y++)for(let x=0;x<mw;x++){
+    const i=(y*mw+x)*channels;
+    let value=data[i]||0;
+    if(channels>=3)value=Math.max(data[i],data[i+1],data[i+2]);
+    if(value<threshold)continue;
+    minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);area++;
+  }
+  if(maxX<minX||maxY<minY)return null;
+  const sx=targetW/mw,sy=targetH/mh;
+  return{x:minX*sx,y:minY*sy,width:(maxX-minX+1)*sx,height:(maxY-minY+1)*sy,area,maskWidth:mw,maskHeight:mh};
+}
+async function runSemanticViewAnalysis(image,targetW,targetH,viewName){
+  const segmenter=await getBuildingSegmenter();
+  const raw=await segmenter(image);
+  const known=new Set(['building','house','wall','windowpane','door','stairs','stairway','step','awning','canopy','staircase']);
+  const features=[];
+  for(const segment of raw||[]){
+    const label=String(segment.label||'').trim().toLowerCase();
+    if(!known.has(label))continue;
+    const bounds=getRawMaskBounds(segment.mask,targetW,targetH);
+    if(!bounds)continue;
+    const confidence=Number.isFinite(Number(segment.score))?Number(segment.score):.72;
+    const minimumArea=Math.max(20,targetW*targetH*.00012);
+    if(bounds.area<minimumArea)continue;
+    features.push({label,confidence,bounds,area:bounds.area});
+  }
+  return{view:viewName,features,model:AI_MODEL_ID,analyzedAt:new Date().toISOString()};
+}
+function applySemanticFrontResults(){
+  const result=aiSemanticViews.front;if(!result?.features?.length)return;
+  const matching=labels=>result.features.filter(f=>labels.includes(f.label)).sort((a,b)=>b.area-a.area);
+  const stair=matching(['stairs','stairway','staircase','step'])[0];
+  const awning=matching(['awning','canopy'])[0];
+  if(stair){
+    const b=stair.bounds;
+    stairCandidate={type:'stairs',source:'ai',edgeCount:Math.max(3,Math.min(6,Math.round(b.height/Math.max(5,analysisCanvasHeight*.035)))),
+      confidence:stair.confidence,centerX:b.x+b.width/2,y:b.y+b.height,width:b.width,imageBounds:b};
+  }
+  if(awning){
+    const b=awning.bounds;
+    awningCandidate={type:'awning',source:'ai',confidence:awning.confidence,y:b.y+b.height/2,
+      width:b.width,projection:.78,bandHeight:b.height,colorCoverage:1,imageBounds:b};
+  }
+  const semanticOpenings=matching(['windowpane','door']).map(f=>({
+    x:f.bounds.x,y:f.bounds.y,width:f.bounds.width,height:f.bounds.height,
+    area:f.area,confidence:f.confidence,source:'ai',kind:f.label
+  }));
+  if(semanticOpenings.length){
+    const existing=openingCandidates||[];
+    for(const item of semanticOpenings){
+      const overlap=existing.some(e=>{
+        const ix=Math.max(0,Math.min(e.x+e.width,item.x+item.width)-Math.max(e.x,item.x));
+        const iy=Math.max(0,Math.min(e.y+e.height,item.y+item.height)-Math.max(e.y,item.y));
+        return ix*iy/Math.max(1,Math.min(e.width*e.height,item.width*item.height))>.45;
+      });
+      if(!overlap)existing.push(item);
+    }
+    openingCandidates=existing.slice(0,24);
+  }
+}
+async function runBuildingAIAnalysis(){
+  if(!uploadedImage){setStatus('aiStatus','Bitte zuerst ein Frontfoto hochladen.','warn');return;}
+  const button=$('aiAnalyzeBtn');button.disabled=true;button.textContent='KI-ANALYSE LÄUFT …';
+  const collected={};
+  try{
+    setStatus('aiStatus','Lade Segmentierungsmodell '+AI_MODEL_ID+' … Beim ersten Start werden etwa 28 MB Modellgewichte heruntergeladen.','warn');
+    const segmenter=await getBuildingSegmenter();
+    const images=[{key:'front',image:uploadedImage,width:analysisCanvasWidth,height:analysisCanvasHeight}];
+    for(const key of ['left','right','rear']){
+      const view=auxiliaryViews[key];if(view?.image)images.push({key,image:view.image,width:1000,height:1000});
+    }
+    for(let i=0;i<images.length;i++){
+      const item=images[i];
+      setStatus('aiStatus','KI analysiert '+(item.key==='front'?'Frontansicht':item.key==='left'?'linke Seite':item.key==='right'?'rechte Seite':'Rückansicht')+' ('+(i+1)+'/'+images.length+') …');
+      const raw=await segmenter(item.image);
+      const known=new Set(['building','house','wall','windowpane','door','stairs','stairway','step','awning','canopy','staircase']);
+      const features=[];
+      for(const segment of raw||[]){
+        const label=String(segment.label||'').trim().toLowerCase();
+        if(!known.has(label))continue;
+        const bounds=getRawMaskBounds(segment.mask,item.width,item.height);if(!bounds)continue;
+        const confidence=Number.isFinite(Number(segment.score))?Number(segment.score):.72;
+        if(bounds.area<Math.max(20,item.width*item.height*.00012))continue;
+        features.push({label,confidence,bounds,area:bounds.area});
+      }
+      collected[item.key]={view:item.key,features,model:AI_MODEL_ID,analyzedAt:new Date().toISOString()};
+      if(item.key!=='front'&&auxiliaryViews[item.key])auxiliaryViews[item.key].aiFeatures=features;
+    }
+    aiSemanticViews={...aiSemanticViews,...collected};
+    applySemanticFrontResults();
+    drawPreview();
+    const summaries=Object.entries(collected).map(([key,v])=>
+      (key==='front'?'Front':key==='left'?'Links':key==='right'?'Rechts':'Hinten')+': '+v.features.map(f=>f.label).join(', ')
+    );
+    const found=collected.front?.features||[];
+    setStatus('aiStatus','KI-Analyse abgeschlossen. '+summaries.join(' · '),'good');
+    const detailText=found.length?found.map(f=>f.label+' '+Math.round(f.confidence*100)+'%').join(' · '):'Keine der Architekturklassen sicher erkannt';
+    setStatus('analysisStatus','KI-Semantik: '+detailText+'. Prüfe die farbigen Markierungsrahmen und generiere anschließend das Gebäude.');
+    $('geometryStatus').textContent='KI-Analyse: '+Object.values(collected).reduce((n,v)=>n+v.features.length,0)+' erkannte Klassen über '+images.length+' Ansichten.';
+  }catch(error){
+    console.error('Building semantic segmentation failed',error);
+    setStatus('aiStatus','KI-Analyse fehlgeschlagen: '+error.message+' · Die normale Silhouettenanalyse bleibt verfügbar.','error');
+  }finally{button.disabled=false;button.textContent='✧ KI-BAUTEILANALYSE · FRONT + SEITEN';}
+}
+$('aiAnalyzeBtn').addEventListener('click',runBuildingAIAnalysis);
+
 $('resetBgBtn').addEventListener('click',()=>{manualBackground=false;updateBgFromBorder();analyzeBuilding();});
 
 function createTexture(){
