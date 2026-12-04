@@ -1119,3 +1119,9 @@
   $('imageInput').addEventListener('change',()=>{room3D.map=null;reportStatus('Neues Bild geladen · Markierungen prüfen und 3D-Szene neu erstellen.');});
   runAnalysis(false);
 })();
+// Alpha 0.4: return the reference marker to neutral size when leaving play mode.
+const previousSetTestModeAlpha04=setTestMode;
+setTestMode=function(on){
+  previousSetTestModeAlpha04(on);
+  if(!on)kikoMarker.style.transform='translate(-50%,-100%)';
+};
