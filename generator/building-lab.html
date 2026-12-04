@@ -292,7 +292,7 @@ function segmentAuxiliaryImage(img){
   const maskCanvas=document.createElement('canvas');maskCanvas.width=size;maskCanvas.height=size;
   maskCanvas.getContext('2d').putImageData(alpha,0,0);
   ctx.globalCompositeOperation='destination-in';ctx.drawImage(maskCanvas,0,0);ctx.globalCompositeOperation='source-over';
-  return{canvas,bounds:{minX,minY,maxX,maxY,width:cropW,height:cropH},sourceSize:{width:img.naturalWidth,height:img.naturalHeight},analysisSize:{width:w,height:h},foregroundRatio:ratio,background:bg};
+  return{canvas,bounds:{minX,minY,maxX,maxY,width:cropW,height:cropH},sourceSize:{width:img.naturalWidth,height:img.naturalHeight},analysisSize:{width:w,height:h},textureLayout:{offsetX,offsetY,drawW,drawH},foregroundRatio:ratio,background:bg};
 }
 async function loadAuxiliaryView(slot,file){
   const statusId=slot+'ViewStatus';
@@ -929,6 +929,14 @@ function addAuxiliaryViewPlane(group,slot,width,height,depth){
   const view=auxiliaryViews[slot];if(!view)return null;
   const texture=new THREE.CanvasTexture(view.canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.needsUpdate=true;
   const geometry=new THREE.PlaneGeometry(slot==='rear'?width:depth,height);
+  const position=geometry.getAttribute('position'),uv=geometry.getAttribute('uv');
+  const layout=view.textureLayout||{offsetX:0,offsetY:0,drawW:TEXTURE_SIZE,drawH:TEXTURE_SIZE};
+  for(let i=0;i<uv.count;i++){
+    const u=uv.getX(i),v=uv.getY(i);
+    uv.setXY(i,(layout.offsetX+u*layout.drawW)/TEXTURE_SIZE,
+      1-(layout.offsetY+(1-v)*layout.drawH)/TEXTURE_SIZE);
+  }
+  uv.needsUpdate=true;
   let x=width/2,y=height/2,z=depth/2;
   if(slot==='left'){geometry.rotateY(-Math.PI/2);x=-.025;}
   else if(slot==='right'){geometry.rotateY(Math.PI/2);x=width+.025;}
