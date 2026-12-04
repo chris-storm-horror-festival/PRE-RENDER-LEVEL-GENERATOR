@@ -1117,6 +1117,17 @@
   };
   ['roomWidth','roomDepth','roomHeight'].forEach(id=>$(id).addEventListener('change',()=>{if(room3D.generated)reportStatus('Raummaße geändert · 3D-Szene neu erstellen.');}));
   $('imageInput').addEventListener('change',()=>{room3D.map=null;reportStatus('Neues Bild geladen · Markierungen prüfen und 3D-Szene neu erstellen.');});
+  // Public bridge for the separately versioned Alpha 0.5 editor tools.
+  window.secretTalesRoomAPI={
+    get room3D(){return room3D;},
+    W,D,H,makeFloorMap,imageToWorld,groundToImage,polygonShape,runAnalysis,
+    get addFloor(){return addFloor;},set addFloor(fn){addFloor=fn;},
+    get addWall(){return addWall;},set addWall(fn){addWall=fn;},
+    get addObject(){return addObject;},set addObject(fn){addObject=fn;},
+    get addCeiling(){return addCeiling;},set addCeiling(fn){addCeiling=fn;},
+    get addStairs(){return addStairs;},set addStairs(fn){addStairs=fn;},
+    get addPoint(){return addPoint;},set addPoint(fn){addPoint=fn;}
+  };
   runAnalysis(false);
 })();
 // Alpha 0.4: return the reference marker to neutral size when leaving play mode.
