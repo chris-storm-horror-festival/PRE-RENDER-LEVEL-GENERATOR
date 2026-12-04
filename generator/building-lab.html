@@ -174,7 +174,7 @@ let uploadedImage=null,imageName='building',imageWidth=0,imageHeight=0,analysisC
 let imagePixels=null,foregroundMask=null,contour=[],bounds=null,bgColor=null,manualBackground=false,pickBackground=false;
 let generatedTexture=null,generatedTextureBlob=null,buildingMesh=null,buildingGroup=null,solidMode=false,analysisInfo=null;
 let currentMaterial=null,currentSideMaterial=null,openingCandidates=[];
-let aiPipelinePromise=null,aiSemanticViews={front:null,left:null,right:null,rear:null};
+let aiPipelinePromise=null,aiSemanticViews={front:null,left:null,right:null,rear:null},aiBuildingMask=null;
 
 function setStatus(id,message,type=''){
   const el=$(id);el.textContent=message;el.className='status'+(type?' '+type:'');
@@ -229,7 +229,7 @@ function setLoadedImage(img,file){
   $('imageInfo').textContent=imageWidth+' × '+imageHeight+' px';
   $('tolerance').disabled=false;$('autoBgBtn').disabled=false;$('pickBgBtn').disabled=false;
   $('analyzeBtn').disabled=false;$('resetBgBtn').disabled=false;$('aiAnalyzeBtn').disabled=false;
-  aiSemanticViews.front=null;stairCandidate=null;awningCandidate=null;
+  aiSemanticViews.front=null;aiBuildingMask=null;stairCandidate=null;awningCandidate=null;
   $('generateBtn').disabled=true;$('exportBtn').disabled=true;$('webpBtn').disabled=true;
   foregroundMask=null;contour=[];bounds=null;bgColor=null;manualBackground=false;pickBackground=false;generatedTexture=null;generatedTextureBlob=null;solidMode=false;
   $('metricPoints').textContent='–';$('metricArea').textContent='–';
@@ -458,7 +458,8 @@ function analyzeBuilding(showMessage=true){
   if(!imagePixels)return;
   if(!bgColor||!manualBackground)updateBgFromBorder();
   const tolerance=Number($('tolerance').value)||48;
-  foregroundMask=floodBackgroundMask(bgColor,tolerance);
+  foregroundMask=aiBuildingMask||floodBackgroundMask(bgColor,tolerance);
+  const maskSource=aiBuildingMask?'KI-Gebäudemaske':'Hintergrundmaske';
   let area=0;for(const v of foregroundMask)area+=v;
   const ratio=area/foregroundMask.length;
   if(ratio<.003||ratio>.94){
@@ -492,7 +493,7 @@ function analyzeBuilding(showMessage=true){
     openingCandidates.length+' Öffnungskandidaten'
   ].join(' · ');
   const backgroundText='Hintergrund erkannt: RGB '+Math.round(bgColor.r)+', '+Math.round(bgColor.g)+', '+Math.round(bgColor.b)+'. ';
-  setStatus('analysisStatus',backgroundText+'Silhouette gefunden: '+contour.length+' Konturpunkte. '+detailText+'.','good');
+  setStatus('analysisStatus',backgroundText+maskSource+' · Silhouette gefunden: '+contour.length+' Konturpunkte. '+detailText+'.','good');
   $('geometryStatus').textContent='Analyse: '+detailText+'.';
   drawPreview();return true;
 }
@@ -540,6 +541,31 @@ function getRawMaskBounds(rawMask,targetW,targetH){
   if(maxX<minX||maxY<minY)return null;
   const sx=targetW/mw,sy=targetH/mh;
   return{x:minX*sx,y:minY*sy,width:(maxX-minX+1)*sx,height:(maxY-minY+1)*sy,area,maskWidth:mw,maskHeight:mh};
+}
+function buildAIBuildingMask(segments,targetW,targetH){
+  const wanted=new Set(['building','house','skyscraper']);
+  const candidates=(segments||[]).filter(s=>wanted.has(String(s.label||'').trim().toLowerCase())&&s.mask?.data?.length);
+  if(!candidates.length)return null;
+  const combined=new Uint8Array(targetW*targetH);
+  for(const segment of candidates){
+    const mask=segment.mask,mw=mask.width,mh=mask.height,data=mask.data;
+    const channels=Number(mask.channels)||Math.max(1,Math.round(data.length/(mw*mh)));
+    for(let y=0;y<targetH;y++){
+      const sy=Math.min(mh-1,Math.floor(y*mh/targetH));
+      for(let x=0;x<targetW;x++){
+        const sx=Math.min(mw-1,Math.floor(x*mw/targetW)),i=(sy*mw+sx)*channels;
+        let value=data[i]||0;
+        if(channels>=3)value=Math.max(data[i],data[i+1],data[i+2]);
+        if(value>=96)combined[y*targetW+x]=1;
+      }
+    }
+  }
+  let total=0;for(const value of combined)total+=value;
+  const ratio=total/(targetW*targetH);
+  if(ratio<.015||ratio>.92)return null;
+  const largest=largestComponent(combined,targetW,targetH);
+  let largestCount=0;for(const value of largest)largestCount+=value;
+  return largestCount/(targetW*targetH)>.01?largest:null;
 }
 async function runSemanticViewAnalysis(image,targetW,targetH,viewName){
   const segmenter=await getBuildingSegmenter();
@@ -593,7 +619,7 @@ function applySemanticFrontResults(){
 async function runBuildingAIAnalysis(){
   if(!uploadedImage){setStatus('aiStatus','Bitte zuerst ein Frontfoto hochladen.','warn');return;}
   const button=$('aiAnalyzeBtn');button.disabled=true;button.textContent='KI-ANALYSE LÄUFT …';
-  const collected={};
+  const collected={};let frontSegments=[];
   try{
     setStatus('aiStatus','Lade Segmentierungsmodell '+AI_MODEL_ID+' … Beim ersten Start werden etwa 28 MB Modellgewichte heruntergeladen.','warn');
     const segmenter=await getBuildingSegmenter();
@@ -605,6 +631,7 @@ async function runBuildingAIAnalysis(){
       const item=images[i];
       setStatus('aiStatus','KI analysiert '+(item.key==='front'?'Frontansicht':item.key==='left'?'linke Seite':item.key==='right'?'rechte Seite':'Rückansicht')+' ('+(i+1)+'/'+images.length+') …');
       const raw=await segmenter(item.image);
+      if(item.key==='front')frontSegments=raw;
       const known=new Set(['building','house','wall','windowpane','door','stairs','stairway','step','awning','canopy','staircase']);
       const features=[];
       for(const segment of raw||[]){
@@ -619,7 +646,12 @@ async function runBuildingAIAnalysis(){
       if(item.key!=='front'&&auxiliaryViews[item.key])auxiliaryViews[item.key].aiFeatures=features;
     }
     aiSemanticViews={...aiSemanticViews,...collected};
+    const frontRaw=collected.front;
+    // The full semantic masks are held during inference and converted to a compact
+    // building-only mask before they are released from memory.
+    aiBuildingMask=buildAIBuildingMask(frontSegments||[],analysisCanvasWidth,analysisCanvasHeight);
     applySemanticFrontResults();
+    analyzeBuilding(false);
     drawPreview();
     const summaries=Object.entries(collected).map(([key,v])=>
       (key==='front'?'Front':key==='left'?'Links':key==='right'?'Rechts':'Hinten')+': '+v.features.map(f=>f.label).join(', ')
