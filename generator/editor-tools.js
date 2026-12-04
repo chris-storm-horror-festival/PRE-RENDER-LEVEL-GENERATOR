@@ -359,17 +359,23 @@
       region.generated3D={...(region.generated3D||{}),version:'0.5',generated:true,
         widthMeters:placement.width,heightMeters:modelHeight(region),depthMeters:depth,angleOffsetDeg:angle,
         sourcePoints:region.points.map(p=>({x:p.x,y:p.y})),generatedAt:new Date().toISOString()};
+      let textureError=null;
       if(withTexture){
-        modelStatus('Erstelle maskierten Bildausschnitt und wende ihn als Textur an …');
-        const texture=await createRegionTexture(region);
-        region.generated3D.textureDataUrl=texture.dataUrl;
-        region.generated3D.textureCrop=texture.crop;region.generated3D.texturePixelSize=texture.pixelSize;
-        region.generated3D.textureGeneratedAt=texture.generatedAt;region.generated3D.textureSource=texture.sourceImage;
+        try{
+          modelStatus('Erstelle maskierten Bildausschnitt und wende ihn als Textur an …');
+          const texture=await createRegionTexture(region);
+          region.generated3D.textureDataUrl=texture.dataUrl;
+          region.generated3D.textureCrop=texture.crop;region.generated3D.texturePixelSize=texture.pixelSize;
+          region.generated3D.textureGeneratedAt=texture.generatedAt;region.generated3D.textureSource=texture.sourceImage;
+        }catch(error){textureError=error;console.error('Photo texture generation failed; keeping gray 3D proxy',error);}
       }
+      let previewError=null;
       try{await refreshObjectPreview();}
-      catch(previewError){console.error('Object preview failed after geometry metadata was saved',previewError);modelStatus('3D-Daten wurden gespeichert, aber die Vorschau konnte nicht starten: '+previewError.message);}
+      catch(error){previewError=error;console.error('Object preview failed after geometry metadata was saved',error);}
       renderRegions();showRegionEditor();
-      modelStatus(withTexture?'3D-Objekt erstellt · Originalfoto ist maskiert und auf die Vorderseite gelegt.':'3D-Objekt erstellt · graues Proxy-Modell. Textur kannst du separat auflegen.');
+      if(previewError)modelStatus('3D-Daten wurden gespeichert, aber die Vorschau konnte nicht starten: '+previewError.message);
+      else if(textureError)modelStatus('3D-Objekt erstellt. Die Foto-Textur ist fehlgeschlagen: '+textureError.message+' · Das graue Objekt bleibt nutzbar.');
+      else modelStatus(withTexture?'3D-Objekt erstellt · Originalfoto ist maskiert und auf die Vorderseite gelegt.':'3D-Objekt erstellt · graues Proxy-Modell. Textur kannst du separat auflegen.');
       setStatus('Einzelobjekt generiert · '+region.name);
     }catch(error){console.error(error);modelStatus('Generierung fehlgeschlagen: '+error.message);}
     finally{$('generateSelectedRegion3D').disabled=false;$('generateSelectedRegionTexture').disabled=false;}
