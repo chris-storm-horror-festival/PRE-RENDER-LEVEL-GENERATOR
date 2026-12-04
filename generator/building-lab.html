@@ -37,6 +37,14 @@ h1{font-size:clamp(20px,3vw,30px);margin:0 0 5px;letter-spacing:.4px}.intro p{ma
 .empty{padding:30px;text-align:center;color:#8f9e93;font-size:11px;line-height:1.6}
 .field{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;margin:10px 0 4px;color:#cbd5cc;font-size:10px}
 .room-toggle-row{display:flex;align-items:center;gap:8px;font-size:10px;color:#cbd5cc;margin:8px 0}.room-toggle-row input{accent-color:var(--green)}
+.side-views{margin:12px 0;padding:10px;background:#111914;border:1px solid #35443a;border-radius:5px}
+.side-views strong{font-size:10px;letter-spacing:.8px}.side-views p{font-size:9px;color:var(--muted);margin:4px 0 8px}
+.side-view-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.side-view-slot{display:flex;flex-direction:column;gap:5px;padding:8px 6px;border:1px dashed #536550;border-radius:4px;font-size:9px;color:#cbd5cc;min-width:0}
+.side-view-slot input{width:100%;font-size:8px;color:var(--muted)}
+.side-view-slot small{color:#99ad8b;min-height:22px;line-height:1.35}
+.side-depth-hint{margin-top:8px;padding:7px;background:#1a241d;color:#b9c9b4;font-size:9px}
+@media(max-width:520px){.side-view-grid{grid-template-columns:1fr}.side-view-slot{display:grid;grid-template-columns:70px 1fr}.side-view-slot small{grid-column:1/-1}}
 .field output{color:var(--green);font-variant-numeric:tabular-nums}
 input[type=range]{width:100%;accent-color:var(--green)}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}.row>*{flex:1}
@@ -60,8 +68,8 @@ input[type=range]{width:100%;accent-color:var(--green)}
 </header>
 <main>
   <section class="intro">
-    <div><h1>Gebäude aus einem Foto erstellen</h1><p>Ein Frontfoto hochladen, die Gebäudesilhouette erkennen lassen und daraus ein flaches Low-Poly-3D-Modell mit Original-Fototextur bauen. Bewusst ohne komplizierte Tiefenrekonstruktion.</p></div>
-    <div class="version">2.5D · 128 × 128 WEBP · BLENDER EXPORT</div>
+    <div><h1>Gebäude aus einem Foto erstellen</h1>Lade Front- und Seitenfotos hoch. Der Generator analysiert die Fassadenform, Seitenansichten und sichtbare Bauteile und baut daraus ein mehrteiliges Low-Poly-Gebäude mit 512er-Texturen.</div>
+    <div class="version">2.5D MULTI-VIEW · 512 × 512 WEBP · BLENDER EXPORT</div>
   </section>
   <div class="workflow">
     <div class="step"><b>01</b> Foto hochladen</div><div class="step"><b>02</b> Hintergrund erkennen</div><div class="step"><b>03</b> 3D-Silhouette + Textur</div><div class="step"><b>04</b> Exportieren</div>
@@ -74,6 +82,17 @@ input[type=range]{width:100%;accent-color:var(--green)}
           <div><strong>＋ Gebäude-Foto auswählen</strong><p>Am besten eine möglichst gerade Frontansicht mit ruhigem Hintergrund</p><span class="file-button" style="margin-top:7px">BILD HOCHLADEN</span></div>
           <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp">
         </label>
+        <div class="side-views">
+          <strong>MEHRERE GEBÄUDEANSICHTEN</strong>
+          <p>Zusätzliche Fotos helfen, Gebäudetiefe und Seitenflächen realistischer aufzubauen.</p>
+          <div class="side-view-grid">
+            <label class="side-view-slot">Linke Seite<input type="file" id="leftViewInput" accept="image/png,image/jpeg,image/webp"><small id="leftViewStatus">Optionales Seitenfoto</small></label>
+            <label class="side-view-slot">Rechte Seite<input type="file" id="rightViewInput" accept="image/png,image/jpeg,image/webp"><small id="rightViewStatus">Optionales Seitenfoto</small></label>
+            <label class="side-view-slot">Rückansicht<input type="file" id="rearViewInput" accept="image/png,image/jpeg,image/webp"><small id="rearViewStatus">Optionales Rückfoto</small></label>
+          </div>
+          <div class="side-depth-hint" id="sideDepthHint">Lade eine Seitenansicht hoch, um eine zusätzliche Tiefenschätzung zu erhalten.</div>
+          <button type="button" class="small-btn" id="applySideDepthBtn" disabled style="margin-top:7px;width:100%">GESCHÄTZTE SEITENTIEFE ÜBERNEHMEN</button>
+        </div>
         <div class="canvas-wrap" id="canvasWrap"><div class="empty" id="emptyImage">Hier erscheint dein Foto und die erkannte Gebäudekontur.</div><canvas id="imageCanvas" class="hidden"></canvas></div>
         <div class="row">
           <button id="autoBgBtn" class="small-btn" disabled>HINTERGRUND AUTOMATISCH ERKENNEN</button>
@@ -89,7 +108,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
         <div class="metrics">
           <div class="metric"><small>Konturpunkte</small><b id="metricPoints">–</b></div>
           <div class="metric"><small>Silhouette</small><b id="metricArea">–</b></div>
-          <div class="metric"><small>Textur</small><b>128² WEBP</b></div>
+          <div class="metric"><small>Textur</small><b>512² WEBP</b></div>
         </div>
       </div>
     </div>
@@ -103,6 +122,8 @@ input[type=range]{width:100%;accent-color:var(--green)}
         <input type="range" id="buildingDepth" min=".15" max="6" value="1.2" step=".05">
         <label class="room-toggle-row"><input type="checkbox" id="detectOpenings" checked> Fenster und Türen als 3D-Details erkennen</label>
         <label class="room-toggle-row"><input type="checkbox" id="addRoof" checked> Dach-/Traufdetails generieren</label>
+        <label class="room-toggle-row"><input type="checkbox" id="detectStairs" checked> Treppen / Stufen erkennen und generieren</label>
+        <label class="room-toggle-row"><input type="checkbox" id="detectAwnings" checked> Markisen / Vordächer erkennen und generieren</label>
         <div class="status" id="geometryStatus">Geometrie-Analyse: wartet auf ein Foto.</div>
         <div class="row">
           <button id="generateBtn" class="primary" disabled>⬡ 3D-GEBÄUDE GENERIEREN</button>
@@ -110,9 +131,9 @@ input[type=range]{width:100%;accent-color:var(--green)}
         </div>
         <div class="row">
           <button id="exportBtn" class="primary" disabled>↓ BLENDER-EXPORT ZIP</button>
-          <button id="webpBtn" disabled>128 × 128 WEBP TESTEN</button>
+          <button id="webpBtn" disabled>512 × 512 WEBP TESTEN</button>
         </div>
-        <div class="export-note">Der Export enthält einen extrudierten Gebäudekörper mit Vorderfassade, Rückseite, Seitenwänden, Sockel, Dach-/Traufdetails und optional erkannten Fenster-/Türrahmen. Die Foto-Textur liegt auf der Vorderseite.</div>
+        <div class="export-note">Export: OBJ/MTL + GLB, Front-Textur 512×512 WebP sowie optionale linke/rechte Seiten- und Rücktexturen. Erkennung von Treppen, Markisen, Dach und Öffnungen erfolgt algorithmisch und bleibt überprüfbar; keine unsichtbaren Gebäudeteile werden erfunden.</div>
         <div class="status" id="modelStatus">Noch kein Modell generiert.</div>
       </div>
     </div>
@@ -128,9 +149,12 @@ const sourceCanvas=document.createElement('canvas');
 const sourceCtx=sourceCanvas.getContext('2d',{willReadFrequently:true});
 const maskCanvas=document.createElement('canvas');
 const maskCtx=maskCanvas.getContext('2d',{willReadFrequently:true});
+const TEXTURE_SIZE=512;
 const textureCanvas=document.createElement('canvas');
-textureCanvas.width=128;textureCanvas.height=128;
+textureCanvas.width=TEXTURE_SIZE;textureCanvas.height=TEXTURE_SIZE;
 const textureCtx=textureCanvas.getContext('2d');
+const auxiliaryViews={left:null,right:null,rear:null};
+let stairCandidate=null,awningCandidate=null,estimatedSideDepth=null;
 const view=$('view3d');
 const renderer=new THREE.WebGLRenderer({canvas:view,antialias:true,alpha:false});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
