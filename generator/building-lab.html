@@ -921,7 +921,9 @@ function buildObj(){
     const role=mesh.userData.role||'structure';
     const materialName=role==='facadeTexture'?'Building_Front':role==='roof'?'Building_Roof':
       role==='foundation'?'Building_Foundation':role==='glass'?'Building_Glass':
-      role==='windowFrame'?'Building_Window_Frame':'Building_Structure';
+      role==='windowFrame'?'Building_Window_Frame':role==='side_left'?'Building_Side_Left':
+      role==='side_right'?'Building_Side_Right':role==='side_rear'?'Building_Side_Rear':
+      role==='stairs'?'Building_Stairs':role==='awning'?'Building_Awning':'Building_Structure';
     lines.push('o '+(mesh.name||role).replace(/[^a-z0-9_-]/gi,'_'),'usemtl '+materialName);
     for(let i=0;i<pos.count;i++){
       const p=new THREE.Vector3().fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld);
@@ -949,8 +951,20 @@ async function exportBuilding(){
       'newmtl Building_Roof\nKa 0.12 0.12 0.12\nKd 0.28 0.31 0.29\nKs 0.02 0.02 0.02\nillum 2\n\n'+
       'newmtl Building_Foundation\nKa 0.14 0.14 0.14\nKd 0.4 0.43 0.41\nillum 2\n\n'+
       'newmtl Building_Glass\nKa 0.08 0.1 0.11\nKd 0.25 0.34 0.38\nillum 2\n\n'+
-      'newmtl Building_Window_Frame\nKa 0.09 0.09 0.09\nKd 0.2 0.23 0.21\nillum 2\n');
+      'newmtl Building_Window_Frame\nKa 0.09 0.09 0.09\nKd 0.2 0.23 0.21\nillum 2\n\n'+
+      'newmtl Building_Side_Left\nKa 0.2 0.2 0.2\nKd 1 1 1\nillum 2\nmap_Kd side-left-texture-512x512.webp\nmap_d side-left-texture-512x512.webp\n\n'+
+      'newmtl Building_Side_Right\nKa 0.2 0.2 0.2\nKd 1 1 1\nillum 2\nmap_Kd side-right-texture-512x512.webp\nmap_d side-right-texture-512x512.webp\n\n'+
+      'newmtl Building_Side_Rear\nKa 0.2 0.2 0.2\nKd 1 1 1\nillum 2\nmap_Kd rear-texture-512x512.webp\nmap_d rear-texture-512x512.webp\n\n'+
+      'newmtl Building_Stairs\nKa 0.15 0.15 0.15\nKd 0.5 0.53 0.5\nillum 2\n\n'+
+      'newmtl Building_Awning\nKa 0.15 0.15 0.15\nKd 0.45 0.5 0.46\nillum 2\n');
     zip.file('Blender/building-texture-512x512.webp',webp);
+    const sideTextureNames={left:'side-left-texture-512x512.webp',right:'side-right-texture-512x512.webp',rear:'rear-texture-512x512.webp'};
+    for(const slot of ['left','right','rear']){
+      if(auxiliaryViews[slot]){
+        const sideBlob=await createWebpBlob(auxiliaryViews[slot].canvas);
+        zip.file('Blender/'+sideTextureNames[slot],sideBlob);
+      }
+    }
     zip.file('Analysis/building-analysis.json',JSON.stringify({...analysisInfo,
       sourceImage:imageName,sourceImageDimensions:{width:imageWidth,height:imageHeight},
       silhouetteBounds:bounds,sourceContour:contour},null,2));
@@ -963,14 +977,15 @@ async function exportBuilding(){
       'SECRET TALES · LOW POLY BUILDING EXPORT\n\n'+
       'Importiere Blender/LowPoly-Building.obj über Datei > Importieren > Wavefront (.obj).\n'+
       'building.mtl und building-texture-512x512.webp müssen im selben Blender-Ordner wie die OBJ-Datei liegen.\n'+
-      'Alternativ GLB/LowPoly-Building.glb importieren; die GLB-Datei enthält die eingebettete Textur.\n'+
-      'Die Textur ist immer 512 × 512 Pixel und als WebP gespeichert.\n'+
-      'Modelltyp: extrudiertes Gebäudeskelett mit Vorderfassade, Rückseite, Seitenwänden, Sockel, heuristischen Dach-/Traufdetails und optional erkannten Fenster-/Türrahmen. Tiefe ist geschätzt bzw. manuell eingestellt. Verdeckte Details sind aus einer Frontaufnahme nicht sicher ableitbar.\n');
+      'Alternativ GLB/LowPoly-Building.glb importieren; die GLB-Datei enthält die eingebetteten Texturen.\n'+
+      'Front-, Seiten- und Rückansichtstexturen sind jeweils 512 × 512 Pixel und als WebP gespeichert.\n'+
+      'Stufen und Markisen sind heuristisch aus sichtbaren Bildkanten/Farbflächen abgeleitet und können manuell überprüft werden.\n'+
+      'Die Seitenansicht schätzt die Tiefe; eine einzelne Frontaufnahme enthält keine zuverlässige Information über verdeckte Gebäudeteile.\n');
     const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:6}});
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;
     a.download=imageName+'-low-poly-building-blender.zip';document.body.appendChild(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),2500);
-    setStatus('modelStatus','Export fertig · OBJ + MTL + 128×128 WebP + GLB.','good');
+    setStatus('modelStatus','Export fertig · OBJ + MTL + GLB · Front/Seiten/Rücktexturen 512×512 WebP.','good');
   }catch(error){console.error(error);setStatus('modelStatus','Export fehlgeschlagen: '+error.message,'error');}
 }
 $('exportBtn').addEventListener('click',exportBuilding);
