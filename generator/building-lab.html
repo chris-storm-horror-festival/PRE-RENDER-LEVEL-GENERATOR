@@ -221,6 +221,102 @@ function setLoadedImage(img,file){
   drawPreview();setStatus('analysisStatus','Foto geladen. Hintergrund automatisch erkennen oder eine Hintergrundfarbe direkt im Bild anklicken.','good');
   analyzeBuilding(false);
 }
+function quantizedBorderColor(data,w,h){
+  const hist=new Map(),add=(x,y)=>{
+    const i=(y*w+x)*4,r=Math.round(data[i]/24)*24,g=Math.round(data[i+1]/24)*24,b=Math.round(data[i+2]/24)*24;
+    const k=r+','+g+','+b,e=hist.get(k)||{r:0,g:0,b:0,n:0};
+    e.r+=data[i];e.g+=data[i+1];e.b+=data[i+2];e.n++;hist.set(k,e);
+  };
+  const stride=Math.max(1,Math.floor(Math.min(w,h)/140));
+  for(let x=0;x<w;x+=stride){add(x,0);add(x,h-1);}
+  for(let y=0;y<h;y+=stride){add(0,y);add(w-1,y);}
+  let best=null;for(const e of hist.values())if(!best||e.n>best.n)best=e;
+  return best?{r:best.r/best.n,g:best.g/best.n,b:best.b/best.n}:{r:255,g:255,b:255};
+}
+function segmentAuxiliaryImage(img){
+  const scale=Math.min(1,1000/Math.max(img.naturalWidth,img.naturalHeight));
+  const w=Math.max(1,Math.round(img.naturalWidth*scale)),h=Math.max(1,Math.round(img.naturalHeight*scale));
+  const input=document.createElement('canvas');input.width=w;input.height=h;
+  const ictx=input.getContext('2d',{willReadFrequently:true});ictx.drawImage(img,0,0,w,h);
+  const pixels=ictx.getImageData(0,0,w,h),data=pixels.data,bg=quantizedBorderColor(data,w,h);
+  const visited=new Uint8Array(w*h),queue=new Int32Array(w*h);let head=0,tail=0;
+  const tolerance=56;
+  const push=(x,y)=>{
+    const i=y*w+x;if(visited[i])return;const p=i*4;
+    const dist=Math.hypot(data[p]-bg.r,data[p+1]-bg.g,data[p+2]-bg.b);
+    if(dist>tolerance)return;visited[i]=1;queue[tail++]=i;
+  };
+  for(let x=0;x<w;x++){push(x,0);push(x,h-1);}
+  for(let y=0;y<h;y++){push(0,y);push(w-1,y);}
+  while(head<tail){
+    const p=queue[head++],x=p%w,y=(p/w)|0;
+    if(x>0)push(x-1,y);if(x<w-1)push(x+1,y);if(y>0)push(x,y-1);if(y<h-1)push(x,y+1);
+  }
+  const fg=new Uint8Array(w*h);let count=0;
+  for(let i=0;i<fg.length;i++)if(!visited[i]){fg[i]=1;count++;}
+  const mask=largestComponent(fg,w,h);
+  let minX=w,minY=h,maxX=-1,maxY=-1,area=0;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(mask[y*w+x]){
+    minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);area++;
+  }
+  const ratio=area/(w*h);
+  if(maxX<=minX||maxY<=minY||ratio<.015||ratio>.985)
+    throw new Error('Seitenfoto konnte nicht sauber vom Hintergrund getrennt werden. Bitte eine klarere Seitenansicht oder einen gleichmäßigeren Hintergrund verwenden.');
+  const cropW=maxX-minX+1,cropH=maxY-minY+1,size=TEXTURE_SIZE,margin=24;
+  const fit=Math.min((size-margin*2)/cropW,(size-margin*2)/cropH);
+  const drawW=cropW*fit,drawH=cropH*fit,offsetX=(size-drawW)/2,offsetY=(size-drawH)/2;
+  const canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;
+  const ctx=canvas.getContext('2d');
+  ctx.drawImage(input,minX,minY,cropW,cropH,offsetX,offsetY,drawW,drawH);
+  const alpha=ctx.createImageData(size,size);
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const sx=Math.max(0,Math.min(w-1,Math.round(minX+(x-offsetX)/fit)));
+    const sy=Math.max(0,Math.min(h-1,Math.round(minY+(y-offsetY)/fit)));
+    const a=mask[sy*w+sx]?255:0;alpha.data[(y*size+x)*4+3]=a;
+  }
+  const maskCanvas=document.createElement('canvas');maskCanvas.width=size;maskCanvas.height=size;
+  maskCanvas.getContext('2d').putImageData(alpha,0,0);
+  ctx.globalCompositeOperation='destination-in';ctx.drawImage(maskCanvas,0,0);ctx.globalCompositeOperation='source-over';
+  return{canvas,bounds:{minX,minY,maxX,maxY,width:cropW,height:cropH},sourceSize:{width:img.naturalWidth,height:img.naturalHeight},foregroundRatio:ratio,background:bg};
+}
+async function loadAuxiliaryView(slot,file){
+  const statusId=slot+'ViewStatus';
+  try{
+    const url=URL.createObjectURL(file),img=await new Promise((resolve,reject)=>{
+      const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(new Error('Bild konnte nicht geöffnet werden.'));image.src=url;
+    });
+    URL.revokeObjectURL(url);
+    const prepared=segmentAuxiliaryImage(img);
+    auxiliaryViews[slot]={...prepared,fileName:file.name,canvas:prepared.canvas};
+    $(statusId).textContent='Erkannt · '+prepared.bounds.width+'×'+prepared.bounds.height+' px';
+    updateSideDepthEstimate();
+    setStatus('geometryStatus',slot==='rear'?'Rückansicht erkannt und als eigene Textur vorbereitet.':'Seitenansicht erkannt und als eigene Textur vorbereitet.','good');
+  }catch(error){
+    auxiliaryViews[slot]=null;$(statusId).textContent='Analyse fehlgeschlagen';
+    setStatus('geometryStatus',slot+'-Ansicht: '+error.message,'warn');
+  }
+}
+function updateSideDepthEstimate(){
+  const view=auxiliaryViews.left||auxiliaryViews.right;
+  const button=$('applySideDepthBtn'),hint=$('sideDepthHint');
+  if(!view||!bounds){estimatedSideDepth=null;button.disabled=true;hint.textContent='Lade eine Seitenansicht hoch, um eine zusätzliche Tiefenschätzung zu erhalten.';return;}
+  const facadeWidth=Math.max(1,bounds.maxX-bounds.minX),facadeHeight=Math.max(1,bounds.maxY-bounds.minY);
+  const realHeight=(Number($('buildingWidth').value)||8)*facadeHeight/facadeWidth;
+  estimatedSideDepth=Math.max(.15,Math.min(8,realHeight*view.bounds.width/Math.max(1,view.bounds.height)));
+  hint.textContent='Seitensilhouette analysiert · geschätzte Tiefe ca. '+estimatedSideDepth.toFixed(2)+' m (aus Seitenfoto und Frontmaßstab).';
+  button.disabled=false;
+}
+for(const slot of ['left','right','rear']){
+  $(''+slot+'ViewInput').addEventListener('change',event=>{
+    const file=event.target.files?.[0];if(file)loadAuxiliaryView(slot,file);
+  });
+}
+$('applySideDepthBtn').addEventListener('click',()=>{
+  if(estimatedSideDepth===null)return;
+  $('buildingDepth').value=Math.max(.15,Math.min(6,estimatedSideDepth)).toFixed(2);
+  $('depthOut').textContent=Number($('buildingDepth').value).toFixed(2)+' m';
+  setStatus('geometryStatus','Seitentiefe aus Seitenfoto übernommen: '+$('buildingDepth').value+' m.','good');
+});
 $('fileInput').addEventListener('change',event=>{
   const file=event.target.files?.[0];if(!file)return;
   const url=URL.createObjectURL(file),img=new Image();
