@@ -778,7 +778,7 @@
     return {floorId:f.id,toGround:makeHomography(q,plane),toImage:makeHomography(plane,q),quad:q};
   }
   function imageToGround(xPct,yPct,map=room3D.map){return map?applyH(map.toGround,{x:xPct*10,y:yPct*10}):{x:xPct,y:yPct};}
-  function groundToImage(x,y,map=room3D.map){return map?applyH(map.toImage,{x:x,y:y}):{x:x*10,y:y*10};}
+  function groundToImage(x,y,map=room3D.map){if(map){const p=applyH(map.toImage,{x:x,y:y});return{x:p.x/10,y:p.y/10};}return{x:x*10,y:y*10};}
   function imageToWorld(p){
     const g=imageToGround(p.x/10,p.y/10);
     return{x:(g.x/100-.5)*W(),z:(g.y/100-.5)*D()};
