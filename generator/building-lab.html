@@ -488,8 +488,8 @@ function analyzeBuilding(showMessage=true){
   const roofInfo=analyzeRoofProfile();
   const detailText=[
     roofInfo.label,
-    stairCandidate?'Treppenkandidat ('+stairCandidate.edgeCount+' Stufenkanten)':'keine sichere Treppenkontur',
-    awningCandidate?'Markisen-/Vordachkandidat ('+Math.round(awningCandidate.confidence*100)+'%)':'keine sichere Markise',
+    stairCandidate?(stairCandidate.source==='ai'?'KI-Treppensegment':'Treppenkandidat')+' ('+stairCandidate.edgeCount+' Stufenkanten)':'keine sichere Treppenkontur',
+    awningCandidate?(awningCandidate.source==='ai'?'KI-Markise':'Markisen-/Vordachkandidat')+' ('+Math.round(awningCandidate.confidence*100)+'%)':'keine sichere Markise',
     openingCandidates.length+' Öffnungskandidaten'
   ].join(' · ');
   const backgroundText='Hintergrund erkannt: RGB '+Math.round(bgColor.r)+', '+Math.round(bgColor.g)+', '+Math.round(bgColor.b)+'. ';
@@ -543,7 +543,7 @@ function getRawMaskBounds(rawMask,targetW,targetH){
   return{x:minX*sx,y:minY*sy,width:(maxX-minX+1)*sx,height:(maxY-minY+1)*sy,area,maskWidth:mw,maskHeight:mh};
 }
 function buildAIBuildingMask(segments,targetW,targetH){
-  const wanted=new Set(['building','house','skyscraper']);
+  const wanted=new Set(['building','house','skyscraper','wall','windowpane','door','awning','canopy','stairs','stairway','step']);
   const candidates=(segments||[]).filter(s=>wanted.has(String(s.label||'').trim().toLowerCase())&&s.mask?.data?.length);
   if(!candidates.length)return null;
   const combined=new Uint8Array(targetW*targetH);
