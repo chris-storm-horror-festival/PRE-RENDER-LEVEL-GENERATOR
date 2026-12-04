@@ -57,8 +57,8 @@
   maskCanvas.id='regionMaskPaintCanvas';maskCanvas.width=1000;maskCanvas.height=1000;
   stage.insertBefore(maskCanvas,kikoMarker);
   const maskCtx=maskCanvas.getContext('2d');
-  const modelPreview={renderer:null,scene:null,camera:null,controls:null,mesh:null,THREE:null,solid:false};
-  let OrbitControlsClass=null,maskPaintEnabled=false,activeMaskStroke=null,maskPaintRegionId=null;
+  const modelPreview={renderer:null,scene:null,camera:null,controls:null,mesh:null,THREE:null,solid:false,yaw:.65,pitch:.42,distance:4,target:null,drag:null};
+  let maskPaintEnabled=false,activeMaskStroke=null,maskPaintRegionId=null;
 
   function selectedModelRegion(){return state.regions.find(r=>r.id===state.selectedId)||null;}
   function modelStatus(s){$('regionModelStatus').textContent=s;}
@@ -176,9 +176,6 @@
     if(modelPreview.THREE)return modelPreview.THREE;
     modelPreview.THREE=await import('three');return modelPreview.THREE;
   }
-  async function loadModelOrbitControls(){
-    if(!OrbitControlsClass){const mod=await import('three/addons/controls/OrbitControls.js');OrbitControlsClass=mod.OrbitControls;}
-  }
   function hullPoints(points){
     const sorted=points.map(p=>({x:p.x,y:p.y})).sort((a,b)=>a.x===b.x?a.y-b.y:a.x-b.x);
     if(sorted.length<4)return sorted;
@@ -277,7 +274,7 @@
       $('regionObjectViewport').innerHTML='<div class="preview-empty">Markierung ausgewählt.<br>Erzeuge daraus ein separates 3D-Objekt.</div>';
       modelStatus(region.name+' · '+region.points.length+' Konturpunkte · noch nicht generiert.');return;
     }
-    const THREE=await getModelThree();await loadModelOrbitControls();
+    const THREE=await getModelThree();
     if(!modelPreview.renderer){
       const host=$('regionObjectViewport');host.innerHTML='';
       modelPreview.renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
@@ -289,9 +286,30 @@
       modelPreview.scene.add(new THREE.HemisphereLight(0xe4eee7,0x353c35,2.1));
       const key=new THREE.DirectionalLight(0xffffff,2);key.position.set(-4,7,5);modelPreview.scene.add(key);
       const grid=new THREE.GridHelper(6,20,0x58685d,0x344137);grid.position.y=-.02;modelPreview.scene.add(grid);
-      modelPreview.controls=new OrbitControlsClass(modelPreview.camera,modelPreview.renderer.domElement);
-      modelPreview.controls.enableDamping=true;
-      const animate=()=>{if(!modelPreview.renderer)return;requestAnimationFrame(animate);modelPreview.controls?.update();modelPreview.renderer.render(modelPreview.scene,modelPreview.camera);};
+      modelPreview.target=new THREE.Vector3(0,0,0);
+      modelPreview.distance=4;modelPreview.yaw=.65;modelPreview.pitch=.42;
+      const canvas=modelPreview.renderer.domElement;
+      canvas.addEventListener('pointerdown',event=>{
+        if(event.button!==0)return;
+        modelPreview.drag={x:event.clientX,y:event.clientY};
+        canvas.setPointerCapture(event.pointerId);
+      });
+      canvas.addEventListener('pointermove',event=>{
+        if(!modelPreview.drag)return;
+        const dx=event.clientX-modelPreview.drag.x,dy=event.clientY-modelPreview.drag.y;
+        modelPreview.drag={x:event.clientX,y:event.clientY};
+        modelPreview.yaw-=dx*.008;
+        modelPreview.pitch=Math.max(-1.25,Math.min(1.25,modelPreview.pitch+dy*.008));
+        updateObjectPreviewCamera();
+      });
+      const stopDrag=()=>{modelPreview.drag=null;};
+      canvas.addEventListener('pointerup',stopDrag);canvas.addEventListener('pointercancel',stopDrag);
+      canvas.addEventListener('wheel',event=>{
+        event.preventDefault();
+        modelPreview.distance=Math.max(.35,Math.min(40,modelPreview.distance*Math.exp(event.deltaY*.001)));
+        updateObjectPreviewCamera();
+      },{passive:false});
+      const animate=()=>{if(!modelPreview.renderer)return;requestAnimationFrame(animate);modelPreview.renderer.render(modelPreview.scene,modelPreview.camera);};
       animate();
       window.addEventListener('resize',resizeObjectPreview);
     }
@@ -301,9 +319,19 @@
     const box=new THREE.Box3().setFromObject(modelPreview.mesh),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());
     modelPreview.mesh.position.sub(center);
     const max=Math.max(size.x,size.y,size.z,1);
-    modelPreview.camera.position.set(max*1.35,max*1.1,max*1.65);modelPreview.camera.near=.01;modelPreview.camera.far=max*30;
-    modelPreview.camera.updateProjectionMatrix();modelPreview.controls.target.set(0,0,0);modelPreview.controls.update();
+    modelPreview.distance=max*2.7;modelPreview.target=center.clone();modelPreview.camera.near=.01;modelPreview.camera.far=max*30;
+    modelPreview.camera.updateProjectionMatrix();updateObjectPreviewCamera();
     modelStatus(region.name+' · 3D-Mesh erstellt'+(region.generated3D.textureDataUrl?' · Foto-Textur liegt auf':' · graues Proxy-Modell')+' · '+Number(region.generated3D.widthMeters||size.x).toFixed(2)+' m Breite');
+  }
+  function updateObjectPreviewCamera(){
+    if(!modelPreview.camera||!modelPreview.target)return;
+    const cp=Math.cos(modelPreview.pitch);
+    modelPreview.camera.position.set(
+      modelPreview.target.x+modelPreview.distance*Math.sin(modelPreview.yaw)*cp,
+      modelPreview.target.y+modelPreview.distance*Math.sin(modelPreview.pitch),
+      modelPreview.target.z+modelPreview.distance*Math.cos(modelPreview.yaw)*cp
+    );
+    modelPreview.camera.lookAt(modelPreview.target);
   }
   function resizeObjectPreview(){
     if(!modelPreview.renderer||!modelPreview.camera)return;
@@ -439,8 +467,8 @@
       const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:6}});
       const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Secret-Tales-Complete-Room-Blender.zip';
       document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2500);
-      reportStatus('Komplette 3D-Szene exportiert · OBJ + MTL + Einzeltexturen + Analyse.');
-    }catch(error){console.error(error);reportStatus('Blender-Export fehlgeschlagen: '+error.message);}
+      setRoomMessage('Komplette 3D-Szene exportiert · OBJ + MTL + Einzeltexturen + Analyse.');
+    }catch(error){console.error(error);setRoomMessage('Blender-Export fehlgeschlagen: '+error.message);}
   };
 
   // Kiko: map his feet through the floor homography, scale by local screen
