@@ -53,25 +53,32 @@ The SegFormer semantic model is trained on the ADE20K label set. It can identify
 First use requires internet access for the editor core ZIP, JSZip, Three.js and the optional Transformers.js model weights.
 
 
-## Meshy AI Proxy einrichten
+## Meshy AI Proxy über Railway
 
-Das **PS1 Low-Poly Building Studio** nutzt Meshy Image-to-3D, Model Edit und Retexture. Es benötigt einen sicheren Cloudflare Worker als Proxy, damit der Meshy API-Key niemals im Browser oder in GitHub Pages liegt.
+Das **PS1 Low-Poly Building Studio** nutzt Meshy Image-to-3D, Model Edit und Retexture. Der Meshy-API-Key bleibt serverseitig als geschützte Railway-Variable gespeichert und wird nicht in den Browser oder in GitHub Pages eingebaut.
 
-1. Lege bei Meshy einen API-Key an.
-2. Erstelle bei Cloudflare einen API-Token mit Berechtigungen zum Verwalten/Deployen von Workers und notiere deine Account-ID.
-3. Öffne im GitHub-Repository **Settings → Secrets and variables → Actions** und lege diese vier Repository-Secrets an: `MESHY_API_KEY`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` und `STUDIO_ACCESS_CODE` (ein eigenes langes Passwort für den Zugriff auf das Studio).
-4. Öffne **Actions → Deploy Meshy API Proxy → Run workflow**.
-5. Nach erfolgreichem Deploy lautet die Worker-Adresse normalerweise `https://secret-tales-meshy-proxy.<dein-cloudflare-subdomain>.workers.dev`. Trage diese Adresse im AI Studio unter **API-Verbindung einrichten** ein und teste die Verbindung.
+### Bereitgestellter Railway-Dienst
+- Projekt: `Secret Tales Meshy AI`
+- Service: `meshy-ai-proxy`
+- Öffentliche Proxy-Adresse: `https://meshy-ai-proxy-production.up.railway.app`
+- Healthcheck: `/health`
+- Erwarteter Browser-Origin: `https://chris-storm-horror-festival.github.io`
 
-Der Worker akzeptiert nur die GitHub-Pages-Origin dieser Anwendung (plus localhost für lokale Tests). Der Meshy-Key und der Studio-Zugangscode werden als Cloudflare Worker Secrets gespeichert. Sie dürfen nicht in HTML, JavaScript, GitHub-Dateien oder Chat-Nachrichten eingetragen werden. Der Zugangscode wird nur lokal im Browser gespeichert und beim Proxy-Aufruf als Header gesendet.
+Vor dem ersten Meshy-Aufruf muss im Railway-Service die Variable `MESHY_API_KEY` mit einem Meshy API-Key gesetzt werden. Zusätzlich sind `STUDIO_ACCESS_CODE` und `ALLOWED_ORIGIN` bereits als Railway-Variablen hinterlegt. Den Studio-Zugangscode im AI Building Studio unter **API-Verbindung einrichten** eintragen; die Railway-Proxy-URL ist dort bereits vorausgefüllt.
 
 ### Ablauf und Einschränkungen
-- Ein einzelnes Gebäudefoto startet Meshy Image-to-3D. Die Geometrie wird untexturiert erzeugt und auf eine niedrige Ziel-Flächenzahl remesht, damit Chat-Formänderungen möglich bleiben.
+- Ein einzelnes Gebäudefoto startet Meshy Image-to-3D über API v2. Die Geometrie wird untexturiert erzeugt und remesht, damit nachfolgende Modellbearbeitungen möglich bleiben.
 - Anschließend nutzt Retexture das hochgeladene Originalbild als Front-Referenz. Das fertige GLB wird im Browser mit PS1-ähnlicher, maximal 512 Pixel großer Pixeltextur dargestellt und exportiert.
 - Der Chat kann Formänderungen über Meshy Model Edit anfordern. Nach jeder Formänderung wird die Fassade erneut anhand des ursprünglichen Fotos texturiert.
 - Textur-/Farbänderungen werden als separate Meshy-Retexture-Aufgabe mit Textanweisung ausgeführt.
 - Eine einzelne Aufnahme enthält keine echte Information über die Rückseite. Nicht sichtbare Bauteile werden von der 3D-KI geschätzt. Die Textur ist eine KI-gestützte Rekonstruktion anhand des Fotos, keine garantierte pixelgenaue Projektion.
 - Meshy-Aufgaben verbrauchen abhängig von Modell und Operation Credits. Die Meshy-Ausgabe ist ein temporär signierter Download-Link; exportiere dein GLB nach Fertigstellung.
+
+### Genutzte Meshy-API-v2-Endpunkte
+- `POST /openapi/v2/image-to-3d`
+- `POST /openapi/v2/model-edit`
+- `POST /openapi/v2/retexture`
+- `GET /openapi/v2/tasks/{id}`
 
 Standalone Studio:
 `https://chris-storm-horror-festival.github.io/PRE-RENDER-LEVEL-GENERATOR/mesh-ai-studio.html`
