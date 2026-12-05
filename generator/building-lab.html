@@ -102,7 +102,7 @@ input[type=range]{accent-color:#f3d34a}
 <main>
   <section class="intro">
     <div><h1>Gebäude aus einem Foto erstellen</h1>Lade Front- und Seitenfotos hoch. Der Generator analysiert die Fassadenform, Seitenansichten und sichtbare Bauteile und baut daraus ein mehrteiliges Low-Poly-Gebäude mit 512er-Texturen.</div>
-    <div class="version">2.5D MULTI-VIEW · 512 × 512 WEBP · BLENDER EXPORT</div>
+    <div class="version">2.5D MULTI-VIEW · 512 × 512 WEBP / PNG · BLENDER EXPORT</div>
   </section>
   <div class="workflow">
     <div class="step"><b>01</b> Foto hochladen</div><div class="step"><b>02</b> Hintergrund erkennen</div><div class="step"><b>03</b> 3D-Silhouette + Textur</div><div class="step"><b>04</b> Exportieren</div>
@@ -143,7 +143,7 @@ input[type=range]{accent-color:#f3d34a}
         <div class="metrics">
           <div class="metric"><small>Konturpunkte</small><b id="metricPoints">–</b></div>
           <div class="metric"><small>Silhouette</small><b id="metricArea">–</b></div>
-          <div class="metric"><small>Textur</small><b>512² WEBP</b></div>
+          <div class="metric"><small>Textur</small><b>512² WEBP / PNG</b></div>
         </div>
       </div>
     </div>
@@ -164,7 +164,7 @@ input[type=range]{accent-color:#f3d34a}
         </div>
         <div class="row">
           <button id="exportBtn" class="primary" disabled>↓ BLENDER-EXPORT ZIP</button>
-          <button id="webpBtn" disabled>512 × 512 WEBP TESTEN</button>
+          <button id="webpBtn" disabled>512 × 512 TEXTUR EXPORTIEREN</button>
         </div>
         <div class="export-note">Export: OBJ/MTL + GLB, Front-Textur 512×512 WebP sowie optionale linke/rechte Seiten- und Rücktexturen. Die Gebäudesilhouette, Dachkontur und Fenster-/Türöffnungen werden analysiert; Treppen und Vordächer werden nicht künstlich ergänzt.</div>
         <div class="status" id="modelStatus">Noch kein Modell generiert.</div>
@@ -1063,7 +1063,7 @@ function buildBuilding(){
       roofType:roofInfo.type,roofRiseRatio:roofInfo.rise,detectedOpenings:detectedFrames,
       sideViews:Object.fromEntries(Object.entries(auxiliaryViews).filter(([k,v])=>!!v).map(([k,v])=>[k,{fileName:v.fileName,bounds:v.bounds,foregroundRatio:v.foregroundRatio,aiFeatures:v.aiFeatures||[]} ])),
       aiModel:AI_MODEL_ID,aiSemanticFront:aiSemanticViews.front?.features?.map(f=>({label:f.label,confidence:f.confidence,bounds:f.bounds}))||[],
-      meshParts:meshNames,contourPoints:contour.length,textureSize:'512x512',textureFormat:'webp',
+      meshParts:meshNames,contourPoints:contour.length,textureSize:'512x512',textureFormat:'auto (WebP, PNG-Fallback)',
       backgroundColor:bgColor,tolerance:Number($('tolerance').value),
       method:alphaCutout?'Original PNG alpha channel preserved; transparent cut-outs rendered on a non-solid facade plane.':'Border-connected background segmentation, largest component, contour tracing and shallow full-volume extrusion with heuristic facade details.'
     };
@@ -1079,21 +1079,85 @@ $('solidBtn').addEventListener('click',()=>{
   solidMode=!solidMode;
   applyBuildingDisplayMode();
 });
-async function createWebpBlob(canvas=textureCanvas){
-  if(!canvas)throw new Error('Keine Textur vorhanden.');
-  const blob=await new Promise((resolve,reject)=>{
-    canvas.toBlob(result=>result?resolve(result):reject(new Error('WebP-Textur konnte nicht erstellt werden.')),'image/webp',.94);
+function canvasBlob(canvas,mimeType,quality=.94){
+  return new Promise((resolve,reject)=>{
+    if(!canvas) return reject(new Error('Keine Textur vorhanden.'));
+    if(typeof canvas.toBlob==='function'){
+      let finished=false;
+      const timer=setTimeout(()=>{
+        if(!finished){finished=true;reject(new Error('Der Browser hat die Textur-Konvertierung nicht abgeschlossen.'));}
+      },12000);
+      try{
+        canvas.toBlob(blob=>{
+          if(finished)return;
+          finished=true;clearTimeout(timer);
+          if(blob&&blob.size>0)resolve(blob);
+          else reject(new Error('Der Browser hat eine leere Textur zurückgegeben.'));
+        },mimeType,quality);
+      }catch(error){
+        if(!finished){finished=true;clearTimeout(timer);reject(error);}
+      }
+      return;
+    }
+    try{
+      const dataUrl=canvas.toDataURL(mimeType,quality);
+      const match=dataUrl.match(/^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i);
+      if(!match)throw new Error('Das Bild konnte nicht in eine exportierbare Textur umgewandelt werden.');
+      const binary=atob(match[2]),bytes=new Uint8Array(binary.length);
+      for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+      resolve(new Blob([bytes],{type:match[1].toLowerCase()}));
+    }catch(error){reject(error);}
   });
-  if(blob.type!=='image/webp')throw new Error('Dieser Browser hat statt WebP ein anderes Format geliefert. Bitte Safari aktualisieren oder einen anderen Browser verwenden.');
-  return blob;
+}
+async function detectTextureMime(blob){
+  const declared=String(blob?.type||'').toLowerCase().split(';')[0];
+  if(declared==='image/webp'||declared==='image/png')return declared;
+  try{
+    const bytes=new Uint8Array(await blob.slice(0,12).arrayBuffer());
+    if(bytes.length>=8&&bytes[0]===137&&bytes[1]===80&&bytes[2]===78&&bytes[3]===71)return 'image/png';
+    if(bytes.length>=12&&String.fromCharCode(...bytes.slice(0,4))==='RIFF'&&String.fromCharCode(...bytes.slice(8,12))==='WEBP')return 'image/webp';
+  }catch(_){}
+  return declared;
+}
+async function createTextureBlob(canvas=textureCanvas){
+  if(!canvas)throw new Error('Keine Textur vorhanden.');
+  const attempts=['image/webp','image/png'];
+  let lastError=null;
+  for(const requestedType of attempts){
+    try{
+      const blob=await canvasBlob(canvas,requestedType,.94);
+      const mime=await detectTextureMime(blob);
+      if(mime==='image/webp'||mime==='image/png'){
+        const format=mime==='image/webp'?'webp':'png';
+        return{blob,format,extension:format,mimeType:mime};
+      }
+      lastError=new Error('Unerwartetes Texturformat: '+(mime||'unbekannt'));
+    }catch(error){lastError=error;}
+  }
+  throw new Error('Textur-Export fehlgeschlagen. WebP und PNG konnten nicht erstellt werden. '+(lastError?.message||''));
+}
+function safeFileStem(value){
+  return String(value||'building').replace(/\.[^.]+$/,'').replace(/[\/\\:*?"<>|]+/g,'-')
+    .replace(/\s+/g,'-').replace(/[^a-z0-9._-]/gi,'').replace(/-+/g,'-').replace(/^-|-$/g,'')||'building';
+}
+function downloadBlob(blob,filename){
+  const url=URL.createObjectURL(blob),link=document.createElement('a');
+  link.href=url;link.download=filename;link.rel='noopener';
+  document.body.appendChild(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),15000);
 }
 $('webpBtn').addEventListener('click',async()=>{
+  const button=$('webpBtn');
+  if(button.disabled)return;
+  button.disabled=true;
   try{
-    const blob=await createWebpBlob(),url=URL.createObjectURL(blob),a=document.createElement('a');
-    a.href=url;a.download=imageName+'-texture-512x512.webp';
-    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
-    setStatus('modelStatus','512 × 512 WebP-Textur exportiert.','good');
-  }catch(error){setStatus('modelStatus',error.message,'error');}
+    const result=await createTextureBlob(textureCanvas);
+    downloadBlob(result.blob,safeFileStem(imageName)+'-texture-512x512.'+result.extension);
+    setStatus('modelStatus','512 × 512 Textur exportiert · '+result.format.toUpperCase()+'.','good');
+  }catch(error){
+    console.error('Texture export failed:',error);
+    setStatus('modelStatus','Textur-Export fehlgeschlagen: '+error.message,'error');
+  }finally{button.disabled=!buildingGroup;}
 });
 function buildObj(){
   if(!buildingGroup)throw new Error('Kein 3D-Gebäude erstellt.');
@@ -1126,56 +1190,118 @@ function buildObj(){
   return lines.join('\n')+'\n';
 }
 async function exportBuilding(){
+  const button=$('exportBtn'),textureButton=$('webpBtn');
+  if(button.disabled||!buildingGroup)return;
+  button.disabled=true;textureButton.disabled=true;
+  const previousLabel=button.textContent;
+  button.textContent='EXPORT LÄUFT …';
   try{
-    const webp=await createWebpBlob(),zip=new JSZip();
+    if(typeof JSZip==='undefined')throw new Error('Die ZIP-Bibliothek wurde nicht geladen. Bitte Seite neu laden und erneut exportieren.');
+    const zip=new JSZip();
+    setStatus('modelStatus','Texturen werden vorbereitet …','warn');
+    const frontTexture=await createTextureBlob(textureCanvas);
+    const frontTextureName='building-texture-512x512.'+frontTexture.extension;
+    const sideTextureNames={};
+    const sideTextures={};
+    for(const slot of ['left','right','rear']){
+      if(auxiliaryViews[slot]){
+        const prepared=await createTextureBlob(auxiliaryViews[slot].canvas);
+        sideTextures[slot]=prepared;
+        sideTextureNames[slot]=(slot==='rear'?'rear':'side-'+slot)+'-texture-512x512.'+prepared.extension;
+      }
+    }
+
     const obj=buildObj();
     zip.file('Blender/LowPoly-Building.obj',obj);
     const mtlLines=[
-      'newmtl Building_Front\nKa 0.2 0.2 0.2\nKd 1 1 1\nKs 0.04 0.04 0.04\nillum 2\nmap_Kd building-texture-512x512.webp\nmap_d building-texture-512x512.webp\n',
+      'newmtl Building_Front\nKa 0.2 0.2 0.2\nKd 1 1 1\nKs 0.04 0.04 0.04\nillum 2\nmap_Kd '+frontTextureName+'\nmap_d '+frontTextureName+'\n',
       'newmtl Building_Structure\nKa 0.16 0.16 0.16\nKd 0.52 0.55 0.52\nKs 0.03 0.03 0.03\nillum 2\n',
       'newmtl Building_Roof\nKa 0.12 0.12 0.12\nKd 0.28 0.31 0.29\nKs 0.02 0.02 0.02\nillum 2\n',
       'newmtl Building_Foundation\nKa 0.14 0.14 0.14\nKd 0.4 0.43 0.41\nillum 2\n',
       'newmtl Building_Glass\nKa 0.08 0.1 0.11\nKd 0.25 0.34 0.38\nillum 2\n',
-      'newmtl Building_Window_Frame\nKa 0.09 0.09 0.09\nKd 0.2 0.23 0.21\nillum 2\n',
+      'newmtl Building_Window_Frame\nKa 0.09 0.09 0.09\nKd 0.2 0.23 0.21\nillum 2\n'
     ];
     const sideMaterials={
-      left:['Building_Side_Left','side-left-texture-512x512.webp'],
-      right:['Building_Side_Right','side-right-texture-512x512.webp'],
-      rear:['Building_Side_Rear','rear-texture-512x512.webp']
+      left:'Building_Side_Left',
+      right:'Building_Side_Right',
+      rear:'Building_Side_Rear'
     };
     for(const slot of ['left','right','rear']){
-      if(auxiliaryViews[slot])mtlLines.push('newmtl '+sideMaterials[slot][0]+'\nKa 0.2 0.2 0.2\nKd 1 1 1\nillum 2\nmap_Kd '+sideMaterials[slot][1]+'\nmap_d '+sideMaterials[slot][1]+'\n');
-    }
-    zip.file('Blender/building.mtl',mtlLines.join('\n'));
-    zip.file('Blender/building-texture-512x512.webp',webp);
-    const sideTextureNames={left:'side-left-texture-512x512.webp',right:'side-right-texture-512x512.webp',rear:'rear-texture-512x512.webp'};
-    for(const slot of ['left','right','rear']){
-      if(auxiliaryViews[slot]){
-        const sideBlob=await createWebpBlob(auxiliaryViews[slot].canvas);
-        zip.file('Blender/'+sideTextureNames[slot],sideBlob);
+      if(sideTextures[slot]){
+        const textureName=sideTextureNames[slot];
+        mtlLines.push('newmtl '+sideMaterials[slot]+'\nKa 0.2 0.2 0.2\nKd 1 1 1\nillum 2\nmap_Kd '+textureName+'\nmap_d '+textureName+'\n');
       }
     }
+    zip.file('Blender/building.mtl',mtlLines.join('\n'));
+    zip.file('Blender/'+frontTextureName,frontTexture.blob);
+    for(const slot of ['left','right','rear']){
+      if(sideTextures[slot])zip.file('Blender/'+sideTextureNames[slot],sideTextures[slot].blob);
+    }
+
+    const textureManifest={
+      front:{file:frontTextureName,format:frontTexture.format,size:'512x512'},
+      sides:Object.fromEntries(Object.entries(sideTextures).map(([slot,data])=>[slot,{
+        file:sideTextureNames[slot],format:data.format,size:'512x512'
+      }]))
+    };
     zip.file('Analysis/building-analysis.json',JSON.stringify({...analysisInfo,
       sourceImage:imageName,sourceImageDimensions:{width:imageWidth,height:imageHeight},
-      silhouetteBounds:bounds,sourceContour:contour},null,2));
-    const exporter=new GLTFExporter();
-    const wasSolid=solidMode;solidMode=false;applyBuildingDisplayMode();
-    const glb=await new Promise((resolve,reject)=>exporter.parse(buildingGroup,resolve,reject,{binary:true,onlyVisible:true}));
-    solidMode=wasSolid;applyBuildingDisplayMode();
-    zip.file('GLB/LowPoly-Building.glb',glb);
+      silhouetteBounds:bounds,sourceContour:contour,
+      textureSize:'512x512',textureFormat:frontTexture.format,exportedTextures:textureManifest
+    },null,2));
+
+    let glbIncluded=false,glbWarning='';
+    if(GLTFExporter){
+      const wasSolid=solidMode;
+      try{
+        setStatus('modelStatus','GLB-Modell wird vorbereitet …','warn');
+        solidMode=false;applyBuildingDisplayMode();
+        const exporter=new GLTFExporter();
+        const glb=await new Promise((resolve,reject)=>{
+          exporter.parse(buildingGroup,resolve,reject,{binary:true,onlyVisible:true});
+        });
+        zip.file('GLB/LowPoly-Building.glb',glb);
+        glbIncluded=true;
+      }catch(error){
+        glbWarning='GLB konnte nicht erstellt werden: '+(error?.message||error);
+        console.warn(glbWarning,error);
+      }finally{
+        solidMode=wasSolid;
+        applyBuildingDisplayMode();
+      }
+    }else{
+      glbWarning='GLTFExporter nicht verfügbar; OBJ/MTL/Texturen werden trotzdem exportiert.';
+    }
+
+    const textureList=['Front: '+frontTextureName];
+    for(const slot of ['left','right','rear'])if(sideTextures[slot])textureList.push(slot+': '+sideTextureNames[slot]);
     zip.file('README_BLENDER.txt',
       'SECRET TALES · LOW POLY BUILDING EXPORT\n\n'+
       'Importiere Blender/LowPoly-Building.obj über Datei > Importieren > Wavefront (.obj).\n'+
-      'building.mtl und building-texture-512x512.webp müssen im selben Blender-Ordner wie die OBJ-Datei liegen.\n'+
-      'Alternativ GLB/LowPoly-Building.glb importieren; die GLB-Datei enthält die eingebetteten Texturen.\n'+
-      'Front-, Seiten- und Rückansichtstexturen sind jeweils 512 × 512 Pixel und als WebP gespeichert.\n'+
-      'Die Seitenansicht schätzt die Tiefe; eine einzelne Frontaufnahme enthält keine zuverlässige Information über verdeckte Gebäudeteile.\n');
-    const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:6}});
-    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;
-    a.download=imageName+'-low-poly-building-blender.zip';document.body.appendChild(a);a.click();a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),2500);
-    setStatus('modelStatus','Export fertig · OBJ + MTL + GLB · Front/Seiten/Rücktexturen 512×512 WebP.','good');
-  }catch(error){console.error(error);setStatus('modelStatus','Export fehlgeschlagen: '+error.message,'error');}
+      'Die OBJ-Datei verwendet building.mtl und die Texturen im selben Blender-Ordner.\n'+
+      (glbIncluded?'Alternativ GLB/LowPoly-Building.glb importieren; die GLB-Datei enthält die eingebetteten Texturen.\n':'')+
+      'Texturen: '+textureList.join(' | ')+'\n'+
+      'Die Texturen sind jeweils 512 × 512 Pixel groß. WebP wird verwendet, wenn der Browser es unterstützt; andernfalls wird PNG exportiert.\n'+
+      'Die Seitenansicht schätzt die Tiefe; eine einzelne Frontaufnahme enthält keine zuverlässige Information über verdeckte Gebäudeteile.\n'+
+      (glbWarning?'\nHinweis: '+glbWarning+'\n':'')
+    );
+
+    setStatus('modelStatus','ZIP wird erstellt · bitte Exportfenster nicht schließen …','warn');
+    const blob=await zip.generateAsync(
+      {type:'blob',compression:'DEFLATE',compressionOptions:{level:6}},
+      metadata=>setStatus('modelStatus','ZIP wird gepackt · '+Math.round(metadata.percent||0)+' %','warn')
+    );
+    downloadBlob(blob,safeFileStem(imageName)+'-low-poly-building-blender.zip');
+    const textureSummary=frontTexture.format.toUpperCase()+(Object.values(sideTextures).some(item=>item.format!==frontTexture.format)?' (Seitenformate siehe README)':'');
+    setStatus('modelStatus','Export fertig · OBJ + MTL + '+(glbIncluded?'GLB':'OBJ/MTL ohne GLB')+' · Textur '+textureSummary+'.','good');
+  }catch(error){
+    console.error('Building export failed:',error);
+    setStatus('modelStatus','Export fehlgeschlagen: '+(error?.message||error),'error');
+  }finally{
+    button.textContent=previousLabel;
+    button.disabled=!buildingGroup;
+    textureButton.disabled=!buildingGroup;
+  }
 }
 $('exportBtn').addEventListener('click',exportBuilding);
 function animate(){requestAnimationFrame(animate);controls.update();if(renderer)renderer.render(scene,camera);}
