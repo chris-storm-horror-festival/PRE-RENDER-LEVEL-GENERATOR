@@ -83,3 +83,16 @@ Vor dem ersten GPT-Aufruf muss im Railway-Service die Variable `OPENAI_API_KEY` 
 
 Standalone Studio:
 `https://chris-storm-horror-festival.github.io/PRE-RENDER-LEVEL-GENERATOR/chatgpt-building-studio.html`
+
+## Secret Tales Generator Hub
+
+Die GitHub-Pages-Startseite ist jetzt eine zentrale Übersicht mit vier auswählbaren Werkzeugen:
+
+- **Low-Version · Gebäude** – schneller Textur-Blockout mit sechs Uploads (Front, Rückseite, links, rechts, Dach, Boden). Die Bilder werden direkt auf die entsprechenden Flächen eines rechteckigen Low-Poly-Gebäudes gelegt. Maße sind einstellbar; GLB- und JSON-Export sind enthalten. Keine KI-Verbindung erforderlich.
+- **Low-Poly Building Lab** – der umfangreichere Multi-View-Gebäudegenerator mit Silhouetten- und optionaler Bauteilanalyse.
+- **ChatGPT Building Studio** – KI-gestützte Fotoanalyse und Bearbeitung per Chat. Der gehostete Cloud-Modus benötigt weiterhin einen gültigen OpenAI-Platform-API-Key.
+- **PSX Pre-Render Level Editor** – der bisherige Haupteditor. Die frühere Start-/Ladeansicht wurde unter `pre-render-editor.html` erhalten und ist über das Hub-Menü erreichbar.
+
+### Lokaler ChatGPT-Kontomodus auf dem Mac
+
+Zusätzlich gibt es `START-SECRET-TALES-MAC.command` und `local-chatgpt-bridge/server.mjs`. Dieser lokale Ablauf verwendet die Codex-CLI-Anmeldung mit einem ChatGPT-Konto, statt einen Platform-API-Key in Railway abzulegen. Er startet das Studio lokal auf `127.0.0.1:43171`. Das lokale Terminalfenster muss während der Nutzung geöffnet bleiben. Diese Anmeldung wird nicht an eine öffentliche GitHub-Pages-Seite weitergereicht.
