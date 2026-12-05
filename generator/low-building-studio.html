@@ -148,6 +148,11 @@ input[type=range]{width:100%;accent-color:var(--green)}
    <div class="panel-head"><strong>02 · ERZEUGTES LOW-POLY-MODELL</strong><span id="modelState" class="hint">Noch nicht generiert</span></div>
    <canvas id="modelCanvas"></canvas>
    <div class="viewer-foot"><span>Touch: drehen · zwei Finger: zoomen</span><span>PS1-Low-Poly · leichtes Kontur-Flächenmodell</span></div>
+   <div class="panel-body" style="padding-top:8px;padding-bottom:8px">
+    <div class="field"><label for="edgeRefinement">KANTENVERBESSERUNG & OBERFLÄCHEN-GLÄTTUNG</label><output id="edgeRefinementValue">55 %</output></div>
+    <input id="edgeRefinement" type="range" min="0" max="100" step="1" value="55" style="width:100%">
+    <div class="hint">Links: flache, leichte Flächen. Rechts: feinere Dreiecksunterteilung und dezentes, aus der Seiten-/Dachtextur abgeleitetes Relief. Die Textur liegt direkt auf der triangulierten Außenhaut.</div>
+   </div>
    <div class="panel-body">
     <strong style="font-size:10px;letter-spacing:.8px">FORM & GRÖSSE</strong>
     <div class="stats" style="margin-top:8px">
@@ -162,13 +167,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
      <div class="action-row"><button id="rebuildBtn" disabled>FORM MIT NEUEN MASSEN BAUEN</button><button id="homeBtn">ANSICHT ZURÜCKSETZEN</button></div>
     </div>
     <div class="action-row"><button id="glbBtn" class="primary" disabled>↓ GLB EXPORTIEREN</button><button id="jsonBtn" disabled>JSON EXPORTIEREN</button></div>
-    <div id="exportStatus" class="hint" style="margin-top:8px">Der GLB enthält ein einziges trianguliertes Front-Master-Mesh. Rückseite, Seiten, Dach und Boden sind Material-/Texturgruppen auf derselben Geometrie; es werden keine separaten Ansichtsplatten oder Voxelwürfel erzeugt.</div>
-    <div class="note">Hinweis: Die Frontansicht ist die einzige Geometriequelle. Die übrigen Ansichten werden als Texturen auf Materialgruppen desselben triangulierten Meshes gelegt. Schräge Konturkanten werden als Dreiecksflächen extrudiert; Seitenbilder können fehlende Gegenseiten gespiegelt texturieren.</div>
-   </div>
-  </section>
- </div>
-</main>
-<script type="module">
+    <div id="exportStatus" class="hint" style="margin-top:8px">Der GLB enthält ein einziges trianguliertes Fro
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
@@ -178,13 +177,15 @@ const faceNames=['front','back','left','right','top','bottom'];
 const faceData=Object.fromEntries(faceNames.map(name=>[name,null]));
 let ANALYSIS=256;
 let MAX_CONTOUR_POINTS=160;
+let EDGE_REFINEMENT=55;
+const reliefSamplerCache=new WeakMap();
 let TEXTURE_SIZE=528;
 let currentQuality='medium';
 let pickFace=null;
 let generated=false;
 let modelGroup=null;
 
-const renderer=new THREE.WebGLRenderer({canvas:$('modelCanvas'),antialias:false,alpha:false});
+const renderer=new THREE.WebGLRenderer({canvas:$('modelCanvas'),antialias:true,alpha:false});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.setClearColor(0x0b100d,1);
@@ -666,6 +667,27 @@ function textureUvForFace(name,nx,ny,mirror=false){
  if(mirror)u=1-u;
  return [u,v];
 }
+function getReliefSampler(name){
+ const data=faceData[name];if(!data||!data.image)return null;
+ if(reliefSamplerCache.has(data))return reliefSamplerCache.get(data);
+ try{
+  const canvas=document.createElement('canvas');
+  canvas.width=data.image.naturalWidth||data.image.width||TEXTURE_SIZE;
+  canvas.height=data.image.naturalHeight||data.image.height||TEXTURE_SIZE;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(data.image,0,0,canvas.width,canvas.height);
+  const pixels=ctx.getImageData(0,0,canvas.width,canvas.height);
+  const sampler=(u,v)=>{
+   const x=Math.max(0,Math.min(canvas.width-1,Math.round(u*(canvas.width-1))));
+   const y=Math.max(0,Math.min(canvas.height-1,Math.round((1-v)*(canvas.height-1))));
+   const i=(y*canvas.width+x)*4;
+   const mask=data.mask?data.mask[Math.min(ANALYSIS-1,Math.round((1-v)*(ANALYSIS-1)))*ANALYSIS+Math.min(ANALYSIS-1,Math.round(u*(ANALYSIS-1)))]:1;
+   if(!mask)return 0;
+   return (pixels.data[i]*.2126+pixels.data[i+1]*.7152+pixels.data[i+2]*.0722)/255;
+  };
+  reliefSamplerCache.set(data,sampler);return sampler;
+ }catch(error){console.warn('Relief-Abtastung nicht verfügbar:',error);return null;}
+}
 function createUnifiedBuildingMesh(frontInfo,width,height,depth){
  const materialNames=['front','back','left','right','roof','bottom','wall'];
  const buckets=Object.fromEntries(materialNames.map(name=>[name,{positions:[],uvs:[],indices:[],vertexMap:new Map()}]));
@@ -710,8 +732,14 @@ function createUnifiedBuildingMesh(frontInfo,width,height,depth){
  shapeGeometry.dispose();
 
  const points=frontInfo.world;
+ let contourArea=0;
+ for(let i=0;i<points.length;i++){const p=points[i],q=points[(i+1)%points.length];contourArea+=p[0]*q[1]-q[0]*p[1];}
+ const orientation=contourArea>=0?1:-1;
  const minX=Math.min(...points.map(p=>p[0])),maxX=Math.max(...points.map(p=>p[0]));
  const edgeTolerance=Math.max(.025,width*.012);
+ const divisionsAlong=Math.max(8,Math.min(40,Math.round(8+EDGE_REFINEMENT*.28)));
+ const divisionsDepth=Math.max(4,Math.min(20,Math.round(4+EDGE_REFINEMENT*.16)));
+ const reliefStrength=(EDGE_REFINEMENT/100)*.045;
  for(let i=0;i<points.length;i++){
   const p=points[i],q=points[(i+1)%points.length];
   const dx=q[0]-p[0],dy=q[1]-p[1],midX=(p[0]+q[0])/2,midY=(p[1]+q[1])/2;
@@ -726,25 +754,50 @@ function createUnifiedBuildingMesh(frontInfo,width,height,depth){
   else if(isBottom)mat='bottom';
   else if(roofSlope)mat='roof';
 
-  const frontZ=depth/2,backZ=-depth/2;
-  const v=[[p[0],p[1],frontZ],[q[0],q[1],frontZ],[q[0],q[1],backZ],[p[0],p[1],backZ]];
-  let uv;
-  if(mat==='left'||mat==='right'){
-   const textureFace=faceData[mat]?mat:(faceData[mat==='left'?'right':'left']?(mat==='left'?'right':'left'):mat);
-   const mirror=(mat==='right'&&!faceData.right&&!!faceData.left)||(mat==='left'&&!faceData.left&&!!faceData.right);
-   uv=[
-    textureUvForFace(textureFace,1,p[1]/height,mirror),
-    textureUvForFace(textureFace,1,q[1]/height,mirror),
-    textureUvForFace(textureFace,0,q[1]/height,mirror),
-    textureUvForFace(textureFace,0,p[1]/height,mirror)
-   ];
-  }else if(mat==='roof'||mat==='bottom'){
-   const textureFace=mat==='roof'?'top':'bottom';
-   uv=v.map(pt=>textureUvForFace(textureFace,pt[0]/width+.5,(pt[2]+depth/2)/depth));
-  }else{
-   uv=v.map(pt=>[(pt[0]/width)+.5,pt[1]/height]);
+  const textureFace=mat==='roof'?'top':(mat==='left'||mat==='right'?mat:(mat==='bottom'?'bottom':null));
+  const fallbackFace=textureFace&&faceData[textureFace]?textureFace:
+   (textureFace==='left'&&faceData.right?'right':textureFace==='right'&&faceData.left?'left':textureFace);
+  const mirror=(mat==='right'&&!faceData.right&&!!faceData.left)||(mat==='left'&&!faceData.left&&!!faceData.right);
+  const pUv=mat==='left'||mat==='right'
+   ?textureUvForFace(fallbackFace,1,p[1]/height,mirror)
+   :textureUvForFace(fallbackFace||'front',p[0]/width+.5,(depth/2)/depth);
+  const qUv=mat==='left'||mat==='right'
+   ?textureUvForFace(fallbackFace,1,q[1]/height,mirror)
+   :textureUvForFace(fallbackFace||'front',q[0]/width+.5,(depth/2)/depth);
+  const sampler=fallbackFace&&faceData[fallbackFace]?getReliefSampler(fallbackFace):null;
+  const nx=orientation>0?dy:-dy,ny=orientation>0?-dx:dx;
+  const norm=Math.hypot(nx,ny)||1,normal=[nx/norm,ny/norm,0];
+  const rows=(mat==='left'||mat==='right'||mat==='roof'||mat==='bottom')?divisionsAlong:1;
+  const cols=(mat==='left'||mat==='right'||mat==='roof'||mat==='bottom')?divisionsDepth:1;
+  const grid=[];
+  for(let row=0;row<=rows;row++){
+   const t=row/rows,ex=p[0]+dx*t,ey=p[1]+dy*t;
+   const eu=pUv[0]+(qUv[0]-pUv[0])*t,ev=pUv[1]+(qUv[1]-pUv[1])*t;
+   const line=[];
+   for(let col=0;col<=cols;col++){
+    const z=depth/2-depth*col/cols;
+    const u=mat==='left'||mat==='right'?1-col/cols:(ex/width+.5);
+    const v=mat==='left'||mat==='right'?ev:(mat==='roof'||mat==='bottom'?1-col/cols:ey/height);
+    const sampleUv=mat==='left'||mat==='right'?[eu+(0-eu)*col/cols,ev]:
+      (mat==='roof'||mat==='bottom'?[eu+(qUv[0]-eu)*0,v]:[u,v]);
+    let relief=0;
+    if(sampler&&reliefStrength>0&&mat!=='bottom'){
+     const luminance=sampler(sampleUv[0],sampleUv[1]);
+     relief=(luminance-.5)*2*reliefStrength;
+    }
+    const px=ex+normal[0]*relief,py=ey+normal[1]*relief;
+    line.push({p:[px,py,z],uv:mat==='left'||mat==='right'
+      ?textureUvForFace(fallbackFace,col/cols,ey/height,mirror)
+      :(mat==='roof'||mat==='bottom'
+        ?textureUvForFace(fallbackFace,ex/width+.5,1-col/cols)
+        :[ex/width+.5,ey/height])});
+   }
+   grid.push(line);
   }
-  addQuad(v,uv,mat);
+  for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+   const a=grid[row][col],b=grid[row+1][col],cc=grid[row+1][col+1],d=grid[row][col+1];
+   addQuad([a.p,b.p,cc.p,d.p],[a.uv,b.uv,cc.uv,d.uv],mat);
+  }
  }
  const positions=[],uvs=[],indices=[],groups=[];
  let vertexOffset=0,indexOffset=0;
@@ -836,6 +889,14 @@ async function recognizeAndBuild(){
 function facePolygonsFallback(){if(!modelGroup)return 0;let tris=0;modelGroup.traverse(o=>{if(o.isMesh)tris+=o.geometry.index?o.geometry.index.count/3:o.geometry.attributes.position.count/3;});return tris;}
 $('analyzeBtn').addEventListener('click',recognizeAndBuild);
 $('rebuildBtn').addEventListener('click',()=>{if(!faceData.front||!faceData.front.maskValid)return;try{createFacadeShellModel();say('Leichtes Flächenmodell mit den neuen Maßen neu aufgebaut.','good');}catch(error){say('Neuaufbau fehlgeschlagen: '+error.message,'error');}});
+$('edgeRefinement').addEventListener('input',event=>{
+ EDGE_REFINEMENT=Number(event.target.value)||0;
+ $('edgeRefinementValue').textContent=EDGE_REFINEMENT+' %';
+ if(generated&&faceData.front&&faceData.front.maskValid){
+  try{createFacadeShellModel();$('modelState').textContent='Kantenverbesserung '+EDGE_REFINEMENT+' % · '+$('modelState').textContent.split('·').pop().trim();}
+  catch(error){console.error(error);say('Kantenanpassung fehlgeschlagen: '+error.message,'error');}
+ }
+});
 ['width','height','depth'].forEach(id=>$(id).addEventListener('input',()=>{$(id+'Val').textContent=fmt($(id).value);}));
 $('homeBtn').addEventListener('click',()=>{camera.position.set(8,6,9);controls.target.set(0,3,0);controls.update();});
 $('resetBtn').addEventListener('click',()=>{
@@ -881,6 +942,13 @@ $('jsonBtn').addEventListener('click',()=>{
   geometryMethod:'contour-extruded facade shell; flat textured front/back/side/top surfaces; no voxel grid',
   imageFormat:'mixed (WebP when available, otherwise JPEG)',textureSize:{width:TEXTURE_SIZE,height:TEXTURE_SIZE},
   faces:Object.fromEntries(faceNames.filter(n=>faceData[n]).map(n=>[n,{fileName:faceData[n].fileName,dataUrl:faceData[n].dataUrl,maskValid:faceData[n].maskValid,foregroundRatio:faceData[n].ratio}]))
+ };
+ const blob=new Blob([JSON.stringify(payload)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='secret-tales-lowpoly-building.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);
+ $('exportStatus').textContent='JSON mit Gebäude-Konturen, Maßen und Seiten-Texturen exportiert.';
+});
+countFaces();$('toleranceOut').textContent=$('tolerance').value;applyQuality('medium',false);$('textureResolution').value='528';$('textureSummary').textContent='528 × 528';
+aceData[n].ratio}]))
  };
  const blob=new Blob([JSON.stringify(payload)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='secret-tales-lowpoly-building.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);
