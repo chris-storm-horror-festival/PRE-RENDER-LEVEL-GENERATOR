@@ -64,8 +64,8 @@ input[type=range]{width:100%;accent-color:var(--green)}
 </header>
 <main>
  <section class="intro">
-  <div><h1>Silhouetten erkennen → 3D-Form aufbauen</h1><p>Die Kontur wird in allen sechs Ansichten sichtbar markiert. Front, Rückseite, Seiten, Dach und Boden werden zu einem gemeinsamen 3D-Volumen kombiniert. Bei nur einem Frontfoto entsteht ein bewusst flaches Modell mit leichter Tiefe. Alle Fotos werden auf exakt 528 × 528 Pixel vereinheitlicht. Falls iOS kein WebP erzeugen kann, wird automatisch JPG verwendet.</p></div>
-  <div class="pill">DETAIL-REKONSTRUKTION · 96³ VOXEL · FASSADEN-RELIEF</div>
+  <div><h1>Konturen erkennen → leichtes 3D-Flächenmodell</h1><p>Die Front bleibt eine flache Fotofläche. Der Generator erkennt die Außenkontur, Dachgiebel, schräge Kanten und Ecken und extrudiert nur diese Kontur zu einer dünnen Gebäudehülle. Seiten- und Dachfotos werden als eigene Flächen ergänzt. Ohne Voxelwürfel – mit deutlich weniger Geometrie und Speicherbedarf.</p></div>
+  <div class="pill">KONTUR-SHELL · FLACHE TEXTUREN · KEIN VOXELRASTER</div>
  </section>
  <div class="layout">
   <section class="panel">
@@ -134,20 +134,20 @@ input[type=range]{width:100%;accent-color:var(--green)}
      <input id="tolerance" type="range" min="12" max="120" step="2" value="48">
      <div class="action-row"><button id="analyzeBtn" class="primary" disabled>✦ FORM ERKENNEN & 3D GENERIEREN</button></div>
      <div class="action-row"><button id="webpZipBtn" disabled>↓ TEXTUREN ALS ZIP EXPORTIEREN</button><button id="resetBtn">ZURÜCKSETZEN</button></div>
-     <div class="hint" style="margin-top:7px">Die grüne Kontur zeigt die erkannte Silhouette. Gültige Ansichten werden als Visual Hull zu einem 96 × 96 × 96 Detail-Volumen kombiniert; die voreingestellte Tiefe bleibt bewusst dezent.</div>
+     <div class="hint" style="margin-top:7px">Die grüne Kontur wird als geschlossene Polygonlinie vereinfacht. Daraus entstehen Front-/Rückflächen und schmale Seitenwände. Dachschrägen und Giebel folgen den erkannten Konturkanten; Frontfenster und Werbung bleiben in der Textur.</div>
     </div>
     <div id="status" class="status">Bereit. Für die Formerkennung wird mindestens eine Frontansicht benötigt.</div>
     <div class="stats">
      <div class="stat"><small>Erkannte Seiten</small><b id="statFaces">0 / 6</b></div>
-     <div class="stat"><small>3D-Voxel</small><b id="statVoxels">–</b></div>
-     <div class="stat"><small>Texturformat</small><b>528² WEBP</b></div>
+     <div class="stat"><small>Front-Konturpunkte</small><b id="statVoxels">–</b></div>
+     <div class="stat"><small>Texturformat</small><b id="textureFormatLabel">528² WEBP / JPG</b></div>
     </div>
    </div>
   </section>
   <section class="panel">
    <div class="panel-head"><strong>02 · ERZEUGTES LOW-POLY-MODELL</strong><span id="modelState" class="hint">Noch nicht generiert</span></div>
    <canvas id="modelCanvas"></canvas>
-   <div class="viewer-foot"><span>Touch: drehen · zwei Finger: zoomen</span><span>PS1-Low-Poly · 96³ Detailraster · Fassaden-Relief</span></div>
+   <div class="viewer-foot"><span>Touch: drehen · zwei Finger: zoomen</span><span>PS1-Low-Poly · leichtes Kontur-Flächenmodell</span></div>
    <div class="panel-body">
     <strong style="font-size:10px;letter-spacing:.8px">FORM & GRÖSSE</strong>
     <div class="stats" style="margin-top:8px">
@@ -162,8 +162,8 @@ input[type=range]{width:100%;accent-color:var(--green)}
      <div class="action-row"><button id="rebuildBtn" disabled>FORM MIT NEUEN MASSEN BAUEN</button><button id="homeBtn">ANSICHT ZURÜCKSETZEN</button></div>
     </div>
     <div class="action-row"><button id="glbBtn" class="primary" disabled>↓ GLB EXPORTIEREN</button><button id="jsonBtn" disabled>JSON EXPORTIEREN</button></div>
-    <div id="exportStatus" class="hint" style="margin-top:8px">Der GLB enthält das verfeinerte 3D-Volumen, Fassaden-Relief und die eingebetteten Ansichts-Texturen. Die separaten Texturen werden als WebP-Dateien exportiert.</div>
-    <div class="note">Hinweis: Die Formerkennung nutzt den mit dem Bildrand verbundenen Hintergrund. Einfarbige oder ruhige Hintergründe liefern die besten Ergebnisse. Mehr Ansichten verbessern die Form, ersetzen aber keine echte Photogrammetrie.</div>
+    <div id="exportStatus" class="hint" style="margin-top:8px">Der GLB enthält die extrudierte Außenkontur, Dach-/Seitenflächen und flache Fototexturen. Es werden keine Voxelwürfel exportiert.</div>
+    <div class="note">Hinweis: Die Außenkontur liefert die Grundform; die Fronttextur bleibt flach. Einfarbige oder ruhige Hintergründe verbessern die Konturerkennung. Verdeckte Rückseiten und echte Dachkonstruktionen benötigen zusätzliche Ansichten.</div>
    </div>
   </section>
  </div>
@@ -177,9 +177,7 @@ const $=id=>document.getElementById(id);
 const faceNames=['front','back','left','right','top','bottom'];
 const faceData=Object.fromEntries(faceNames.map(name=>[name,null]));
 let ANALYSIS=256;
-let GRID=96;
-let FACADE_SEGMENTS=160;
-let FACADE_RELIEF_DEPTH=.045;
+let MAX_CONTOUR_POINTS=160;
 let TEXTURE_SIZE=528;
 let currentQuality='medium';
 let pickFace=null;
@@ -221,8 +219,8 @@ const QUALITY_PRESETS={
 function applyQuality(key,notify=true){
  const preset=QUALITY_PRESETS[key]||QUALITY_PRESETS.medium;
  currentQuality=key;
- ANALYSIS=preset.analysis;GRID=preset.grid;FACADE_SEGMENTS=preset.segments;FACADE_RELIEF_DEPTH=preset.relief;
- $('qualitySummary').textContent=preset.label+' · '+ANALYSIS+' px / '+GRID+'³ / '+FACADE_SEGMENTS+' Segmente';
+ ANALYSIS=preset.analysis;MAX_CONTOUR_POINTS=preset.segments;
+ $('qualitySummary').textContent=preset.label+' · '+ANALYSIS+' px / max. '+MAX_CONTOUR_POINTS+' Konturpunkte';
  $('qualityHint').textContent=preset.hint;
  for(const name of faceNames)if(faceData[name]){detectMask(name);setFacePreview(name);}
  if(generated){
@@ -233,6 +231,45 @@ function applyQuality(key,notify=true){
  if(notify)say('Qualität auf '+preset.label+' gestellt. Bitte „Form erkennen & 3D generieren“ erneut ausführen.','warn');
 }
 $('qualityPreset').addEventListener('change',event=>applyQuality(event.target.value));
+async function applyTextureResolution(value,notify=true){
+ const next=Math.max(64,Math.min(528,Number(value)||528));
+ if(![64,128,192,256,528].includes(next))throw new Error('Nicht unterstützte Texturauflösung.');
+ TEXTURE_SIZE=next;
+ $('textureSummary').textContent=TEXTURE_SIZE+' × '+TEXTURE_SIZE;
+ // Re-decode the original upload files rather than upscaling an already
+ // reduced texture. This keeps quality changes reversible without retaining
+ // full-size decoded images permanently in memory.
+ try{
+  for(const name of faceNames){
+   const current=faceData[name];
+   if(!current||!current.sourceFile)continue;
+   const sourceFile=current.sourceFile,manualBackground=current.manualBackground;
+   const fresh=await makeSquareWebP(sourceFile);
+   fresh.fileName=sourceFile.name.replace(/\.[^.]+$/,'')+'-'+TEXTURE_SIZE+'x'+TEXTURE_SIZE+'.'+fresh.extension;
+   fresh.sourceFile=sourceFile;fresh.mirrorSourceName=null;fresh.manualBackground=manualBackground||null;
+   fresh.mask=null;fresh.maskValid=false;fresh.ratio=0;
+   faceData[name]=fresh;detectMask(name);setFacePreview(name);
+  }
+  for(const name of faceNames){
+   const current=faceData[name];
+   if(current&&current.mirrorSourceName&&faceData[current.mirrorSourceName]){
+    await mirrorFaceTo(current.mirrorSourceName,name,false);
+   }
+  }
+  countFaces();
+  if(generated){
+   generated=false;$('glbBtn').disabled=true;$('jsonBtn').disabled=true;$('rebuildBtn').disabled=true;
+   $('modelState').textContent='Texturauflösung geändert – bitte neu generieren';
+  }
+  if(notify)say('Texturauflösung auf '+TEXTURE_SIZE+' × '+TEXTURE_SIZE+' gesetzt.','good');
+ }catch(error){
+  if(notify)say('Texturauflösung konnte nicht vollständig geändert werden: '+error.message,'error');
+  throw error;
+ }
+}
+$('textureResolution').addEventListener('change',event=>{
+ applyTextureResolution(event.target.value,true).catch(error=>console.error(error));
+});
 function say(message,kind){$('status').textContent=message;$('status').className='status'+(kind?' '+kind:'');}
 function fmt(v){return Number(v).toFixed(1).replace('.',',')+' m';}
 function countFaces(){const count=faceNames.filter(n=>!!faceData[n]).length;$('faceCount').textContent=count+' / 6 Texturen';$('statFaces').textContent=count+' / 6';$('analyzeBtn').disabled=!faceData.front||count===0;$('webpZipBtn').disabled=count===0;}
@@ -258,7 +295,7 @@ async function makeSquareWebP(file){
   const ctx=canvas.getContext('2d',{alpha:false});
   if(!ctx)throw new Error('Der Browser konnte die Bildverarbeitung nicht starten.');
   ctx.fillStyle='#252d27';ctx.fillRect(0,0,TEXTURE_SIZE,TEXTURE_SIZE);
-  const scale=Math.min(496/width,496/height);
+  const scale=Math.min((TEXTURE_SIZE*.94)/width,(TEXTURE_SIZE*.94)/height);
   const w=width*scale,h=height*scale;
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
   ctx.drawImage(img,(TEXTURE_SIZE-w)/2,(TEXTURE_SIZE-h)/2,w,h);
@@ -303,7 +340,7 @@ function setFacePreview(name){
   preview.removeAttribute('src');preview.style.display='none';overlay.style.display='none';empty.style.display='block';state.textContent='Noch kein Bild';
  }
 }
-async function mirrorFaceTo(sourceName,targetName){
+async function mirrorFaceTo(sourceName,targetName,notify=true){
  const source=faceData[sourceName];
  if(!source){say('Bitte zuerst die Ansicht '+sourceName.toUpperCase()+' hochladen.','warn');return;}
  try{
@@ -329,13 +366,14 @@ async function mirrorFaceTo(sourceName,targetName){
    ...source,
    dataUrl,image,format,extension,
    fileName:(source.fileName||sourceName)+'-mirrored.'+extension,
+   sourceFile:null,mirrorSourceName:sourceName,
    mask,maskBounds,
    manualBackground:source.manualBackground?{...source.manualBackground}:null
   };
   setFacePreview(targetName);countFaces();
   generated=false;$('modelState').textContent='Ansicht gespiegelt – bitte 3D-Modell neu generieren';
   $('glbBtn').disabled=true;$('jsonBtn').disabled=true;$('rebuildBtn').disabled=true;
-  say(sourceName.toUpperCase()+' wurde horizontal gespiegelt und als '+targetName.toUpperCase()+' übernommen. Du kannst die Rückseite jederzeit durch ein eigenes Foto ersetzen.','good');
+  if(notify)say(sourceName.toUpperCase()+' wurde horizontal gespiegelt und als '+targetName.toUpperCase()+' übernommen. Du kannst die Rückseite jederzeit durch ein eigenes Foto ersetzen.','good');
  }catch(error){console.error('Spiegeln fehlgeschlagen:',error);say('Spiegeln fehlgeschlagen: '+(error?.message||'Unbekannter Fehler'),'error');}
 }
 $('mirrorFrontToBack').addEventListener('click',()=>mirrorFaceTo('front','back'));
@@ -346,6 +384,7 @@ async function loadFace(name,file){
  try{
   const data=await makeSquareWebP(file);
   data.fileName=file.name.replace(/\.[^.]+$/,'')+'-'+TEXTURE_SIZE+'x'+TEXTURE_SIZE+'.'+data.extension;
+  data.sourceFile=file;data.mirrorSourceName=null;
   data.manualBackground=null;data.mask=null;data.maskValid=false;data.ratio=0;
   faceData[name]=data;
   detectMask(name);
@@ -484,223 +523,218 @@ function occupiedAt(px,py,pz){
  if(faceData.bottom)constraints.push(maskAt('bottom',px,1-pz));
  return constraints.every(Boolean);
 }
-function gridIndex(x,y,z){return (y*GRID+z)*GRID+x;}
-function buildOccupancy(){
- const grid=new Uint8Array(GRID*GRID*GRID);let count=0,usedFrontOnly=false;
- for(let y=0;y<GRID;y++)for(let z=0;z<GRID;z++)for(let x=0;x<GRID;x++){
-  if(occupiedAt((x+.5)/GRID,(y+.5)/GRID,(z+.5)/GRID)){grid[gridIndex(x,y,z)]=1;count++;}
+function traceMaskContour(name){
+ const data=faceData[name];if(!data||!data.mask)return [];
+ const mask=data.mask,edges=[],starts=new Map();
+ const key=(x,y)=>x+','+y;
+ const add=(ax,ay,bx,by)=>{
+  const edge={ax,ay,bx,by,used:false};
+  const index=edges.length;edges.push(edge);
+  const k=key(ax,ay),list=starts.get(k)||[];list.push(index);starts.set(k,list);
+ };
+ const filled=(x,y)=>x>=0&&y>=0&&x<ANALYSIS&&y<ANALYSIS&&mask[y*ANALYSIS+x]===1;
+ // Emit only the exposed boundary edges of foreground pixels. No 3D grid or
+ // per-voxel cubes are created; memory follows the silhouette perimeter.
+ for(let y=0;y<ANALYSIS;y++)for(let x=0;x<ANALYSIS;x++){
+  if(!filled(x,y))continue;
+  if(!filled(x,y-1))add(x,y,x+1,y);
+  if(!filled(x+1,y))add(x+1,y,x+1,y+1);
+  if(!filled(x,y+1))add(x+1,y+1,x,y+1);
+  if(!filled(x-1,y))add(x,y+1,x,y);
  }
- if(count<12&&faceData.front){
-  usedFrontOnly=true;
-  count=0;
-  grid.fill(0);
-  for(let y=0;y<GRID;y++)for(let z=0;z<GRID;z++)for(let x=0;x<GRID;x++){
-   if(maskAt('front',(x+.5)/GRID,1-(y+.5)/GRID)){grid[gridIndex(x,y,z)]=1;count++;}
+ const direction=e=>{
+  const dx=e.bx-e.ax,dy=e.by-e.ay;
+  if(dx>0)return 0;if(dy>0)return 1;if(dx<0)return 2;return 3;
+ };
+ const loops=[];
+ for(let seed=0;seed<edges.length;seed++){
+  if(edges[seed].used)continue;
+  const first=edges[seed],loop=[[first.ax,first.ay]];
+  let current=seed,closed=false;
+  for(let guard=0;guard<edges.length+2;guard++){
+   const edge=edges[current];if(edge.used)break;
+   edge.used=true;loop.push([edge.bx,edge.by]);
+   if(edge.bx===first.ax&&edge.by===first.ay){closed=true;break;}
+   const candidates=(starts.get(key(edge.bx,edge.by))||[]).filter(i=>!edges[i].used);
+   if(!candidates.length)break;
+   const dir=direction(edge),turnOrder=[1,0,3,2];
+   candidates.sort((ia,ib)=>{
+    const da=(direction(edges[ia])-dir+4)%4,db=(direction(edges[ib])-dir+4)%4;
+    return turnOrder.indexOf(da)-turnOrder.indexOf(db);
+   });
+   current=candidates[0];
+  }
+  if(closed&&loop.length>=4){
+   loop.pop();
+   let area=0;
+   for(let i=0;i<loop.length;i++){const p=loop[i],q=loop[(i+1)%loop.length];area+=p[0]*q[1]-q[0]*p[1];}
+   loops.push({points:loop,area:Math.abs(area)/2});
   }
  }
- return{grid,count,usedFrontOnly};
+ if(!loops.length)return [];
+ loops.sort((a,b)=>b.area-a.area);
+ return loops[0].points;
 }
-const directions=['front','back','left','right','top','bottom'];
-const colors={front:0x99917d,back:0x777d70,left:0x727d72,right:0x858d87,top:0x514b40,bottom:0x42463e};
-function textureFor(name){
- const data=faceData[name];if(!data)return null;
- const texture=new THREE.Texture(data.image);
- texture.colorSpace=THREE.SRGBColorSpace;
- texture.magFilter=THREE.LinearFilter;
- texture.minFilter=THREE.LinearMipmapLinearFilter;
- texture.generateMipmaps=true;
- texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
- texture.needsUpdate=true;
- return texture;
-}
-function reliefTextureFor(name){
- const data=faceData[name];if(!data)return null;
- const canvas=document.createElement('canvas');
- canvas.width=TEXTURE_SIZE;canvas.height=TEXTURE_SIZE;
- const ctx=canvas.getContext('2d',{willReadFrequently:true});
- if(!ctx)return null;
- ctx.drawImage(data.image,0,0,TEXTURE_SIZE,TEXTURE_SIZE);
- const frame=ctx.getImageData(0,0,TEXTURE_SIZE,TEXTURE_SIZE),pixels=frame.data;
- for(let i=0;i<pixels.length;i+=4){
-  const l=pixels[i]*.299+pixels[i+1]*.587+pixels[i+2]*.114;
-  const h=Math.max(0,Math.min(255,128+(l-128)*.72));
-  pixels[i]=pixels[i+1]=pixels[i+2]=h;
-  pixels[i+3]=255;
+function simplifyOpenContour(points,tolerance){
+ if(points.length<=2)return points.slice();
+ const keep=new Uint8Array(points.length);keep[0]=1;keep[points.length-1]=1;
+ const stack=[[0,points.length-1]],tol2=tolerance*tolerance;
+ while(stack.length){
+  const [first,last]=stack.pop(),a=points[first],b=points[last];
+  const dx=b[0]-a[0],dy=b[1]-a[1],den=dx*dx+dy*dy;
+  let best=tol2,index=-1;
+  for(let i=first+1;i<last;i++){
+   const p=points[i],t=den?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/den)):0;
+   const ex=p[0]-(a[0]+t*dx),ey=p[1]-(a[1]+t*dy),d=ex*ex+ey*ey;
+   if(d>best){best=d;index=i;}
+  }
+  if(index>=0){keep[index]=1;stack.push([first,index],[index,last]);}
  }
- ctx.putImageData(frame,0,0);
- const map=new THREE.CanvasTexture(canvas);
- map.magFilter=THREE.LinearFilter;
- map.minFilter=THREE.LinearMipmapLinearFilter;
- map.generateMipmaps=true;
- map.anisotropy=renderer.capabilities.getMaxAnisotropy();
- map.needsUpdate=true;
- return map;
+ return points.filter((p,i)=>keep[i]);
 }
-function pointUV(direction,p){
- const px=p.x,pY=p.y,pz=p.z;
- let u,v;
- if(direction==='front'){u=px;v=pY;}
- else if(direction==='back'){u=1-px;v=pY;}
- else if(direction==='left'){u=pz;v=pY;}
- else if(direction==='right'){u=1-pz;v=pY;}
- else if(direction==='top'){u=px;v=1-pz;}
- else {u=px;v=pz;}
- // Crop the source texture to the detected building silhouette so the full
- // facade fills its model face instead of retaining arbitrary photo margins.
- const b=faceData[direction]?.maskBounds||{minX:0,minY:0,maxX:ANALYSIS-1,maxY:ANALYSIS-1};
- const x=b.minX+u*(b.maxX-b.minX);
- const y=b.maxY-v*(b.maxY-b.minY);
- return [
-  Math.max(0,Math.min(1,x/(ANALYSIS-1))),
-  Math.max(0,Math.min(1,1-y/(ANALYSIS-1)))
- ];
+function simplifyClosedContour(points,maxPoints){
+ if(points.length<=maxPoints)return points;
+ // Split the loop at the point farthest from the first point, simplify both
+ // open halves, then progressively increase tolerance only when needed.
+ let split=1,best=-1;
+ for(let i=1;i<points.length;i++){
+  const dx=points[i][0]-points[0][0],dy=points[i][1]-points[0][1],d=dx*dx+dy*dy;
+  if(d>best){best=d;split=i;}
+ }
+ const halfA=points.slice(0,split+1);
+ const halfB=points.slice(split).concat([points[0]]);
+ let tolerance=.65,result=points;
+ for(let pass=0;pass<14;pass++){
+  const a=simplifyOpenContour(halfA,tolerance);
+  const b=simplifyOpenContour(halfB,tolerance);
+  result=a.slice(0,-1).concat(b.slice(0,-1));
+  if(result.length<=maxPoints)break;
+  tolerance*=1.35;
+ }
+ return result.length>=3?result:points.slice(0,Math.max(3,Math.min(points.length,maxPoints)));
 }
-function addFaceQuad(bucket,direction,points,width,height,depth){
- const base=bucket.positions.length/3;
- for(const p of points){
-  bucket.positions.push((p.x-.5)*width,p.y*height,(p.z-.5)*depth);
-  const uv=pointUV(direction,p);bucket.uvs.push(uv[0],uv[1]);
- }
- bucket.indices.push(base,base+1,base+2,base,base+2,base+3);
+function createMaskShapeInfo(name,planeWidth,planeHeight){
+ const data=faceData[name];if(!data||!data.maskValid)return null;
+ const contour=traceMaskContour(name);
+ if(contour.length<3)return null;
+ const points=simplifyClosedContour(contour,MAX_CONTOUR_POINTS);
+ let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+ for(const p of points){minX=Math.min(minX,p[0]);minY=Math.min(minY,p[1]);maxX=Math.max(maxX,p[0]);maxY=Math.max(maxY,p[1]);}
+ const spanX=Math.max(1,maxX-minX),spanY=Math.max(1,maxY-minY);
+ const world=points.map(p=>[
+  ((p[0]-minX)/spanX-.5)*planeWidth,
+  (1-(p[1]-minY)/spanY)*planeHeight
+ ]);
+ const shape=new THREE.Shape();
+ shape.moveTo(world[0][0],world[0][1]);
+ for(let i=1;i<world.length;i++)shape.lineTo(world[i][0],world[i][1]);
+ shape.closePath();
+ return {shape,points,world,bounds:{minX,minY,maxX,maxY},planeWidth,planeHeight,name};
 }
-function createFacadeReliefMesh(name,width,height,depth){
- const data=faceData[name];
- if(!data||!data.maskValid||!data.mask)return null;
- const bounds=data.maskBounds||{minX:0,minY:0,maxX:ANALYSIS-1,maxY:ANALYSIS-1};
- const sourceX=bounds.minX/(ANALYSIS-1)*TEXTURE_SIZE;
- const sourceY=bounds.minY/(ANALYSIS-1)*TEXTURE_SIZE;
- const sourceW=Math.max(1,(bounds.maxX-bounds.minX)/(ANALYSIS-1)*TEXTURE_SIZE);
- const sourceH=Math.max(1,(bounds.maxY-bounds.minY)/(ANALYSIS-1)*TEXTURE_SIZE);
- const canvas=document.createElement('canvas');canvas.width=TEXTURE_SIZE;canvas.height=TEXTURE_SIZE;
- const ctx=canvas.getContext('2d',{willReadFrequently:true});
- if(!ctx)return null;
- ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
- ctx.drawImage(data.image,sourceX,sourceY,sourceW,sourceH,0,0,TEXTURE_SIZE,TEXTURE_SIZE);
- const pixels=ctx.getImageData(0,0,TEXTURE_SIZE,TEXTURE_SIZE);
- // Crop and apply the detected silhouette as alpha so the facade has a clean
- // outline even where the voxel shell has stair-stepped edges.
- for(let y=0;y<TEXTURE_SIZE;y++)for(let x=0;x<TEXTURE_SIZE;x++){
-  const u=x/(TEXTURE_SIZE-1),v=y/(TEXTURE_SIZE-1);
-  const mx=Math.max(0,Math.min(ANALYSIS-1,Math.round(bounds.minX+u*(bounds.maxX-bounds.minX))));
-  const my=Math.max(0,Math.min(ANALYSIS-1,Math.round(bounds.minY+v*(bounds.maxY-bounds.minY))));
-  pixels.data[(y*TEXTURE_SIZE+x)*4+3]=data.mask[my*ANALYSIS+mx]?255:0;
+function createTexturedShapeMesh(info,name,position,rotation,mirrorU=false){
+ if(!info||!faceData[name])return null;
+ const geometry=new THREE.ShapeGeometry(info.shape);
+ const pos=geometry.getAttribute('position'),uvs=new Float32Array(pos.count*2);
+ const b=info.bounds;
+ for(let i=0;i<pos.count;i++){
+  const nx=Math.max(0,Math.min(1,pos.getX(i)/info.planeWidth+.5));
+  const ny=Math.max(0,Math.min(1,pos.getY(i)/info.planeHeight));
+  const px=b.minX+nx*(b.maxX-b.minX);
+  const py=b.maxY-ny*(b.maxY-b.minY);
+  let u=px/(ANALYSIS-1),v=1-py/(ANALYSIS-1);
+  if(mirrorU)u=1-u;
+  uvs[i*2]=u;uvs[i*2+1]=v;
  }
- ctx.putImageData(pixels,0,0);
- const map=new THREE.CanvasTexture(canvas);
- map.colorSpace=THREE.SRGBColorSpace;
- map.magFilter=THREE.LinearFilter;
- map.minFilter=THREE.LinearMipmapLinearFilter;
- map.generateMipmaps=true;
- map.anisotropy=renderer.capabilities.getMaxAnisotropy();
-
- // A subdivided facade surface turns the original photograph into shallow
- // geometry: bright frames/signage and darker window panes sit at different
- // depths instead of relying solely on a flat texture.
- const segments=FACADE_SEGMENTS;
- const geometry=new THREE.PlaneGeometry(width,height,segments,segments);
- const position=geometry.getAttribute('position');
- const uv=geometry.getAttribute('uv');
- const imageData=ctx.getImageData(0,0,TEXTURE_SIZE,TEXTURE_SIZE).data;
- for(let i=0;i<position.count;i++){
-  const u=uv.getX(i),v=uv.getY(i);
-  const x=Math.max(0,Math.min(527,Math.round(u*(TEXTURE_SIZE-1))));
-  const y=Math.max(0,Math.min(527,Math.round((1-v)*(TEXTURE_SIZE-1))));
-  const p=(y*TEXTURE_SIZE+x)*4;
-  if(imageData[p+3]<8){position.setZ(i,0);continue;}
-  const luminance=imageData[p]*.299+imageData[p+1]*.587+imageData[p+2]*.114;
-  const relief=((luminance-128)/127)*FACADE_RELIEF_DEPTH;
-  position.setZ(i,relief);
- }
- position.needsUpdate=true;
- geometry.computeVertexNormals();
- const material=new THREE.MeshStandardMaterial({
-  map,
-  color:0xffffff,
-  roughness:1,
-  metalness:0,
-  transparent:true,
-  alphaTest:.035,
-  side:THREE.DoubleSide,
-  polygonOffset:true,
-  polygonOffsetFactor:-2,
-  polygonOffsetUnits:-2
- });
+ geometry.setAttribute('uv',new THREE.BufferAttribute(uvs,2));
+ const map=textureFor(name);
+ const material=new THREE.MeshBasicMaterial({map,side:THREE.DoubleSide});
  const mesh=new THREE.Mesh(geometry,material);
- mesh.name='Building_'+name.toUpperCase()+'_Geometric_Facade_Relief';
- mesh.position.set(0,height/2,name==='front'?depth/2+.025:-depth/2-.025);
- mesh.renderOrder=3;
- if(name==='back')mesh.rotation.y=Math.PI;
+ mesh.name='Facade_'+name.toUpperCase()+'_Flat_Texture';
+ mesh.position.set(position.x||0,position.y||0,position.z||0);
+ if(rotation)mesh.rotation.set(rotation.x||0,rotation.y||0,rotation.z||0);
  return mesh;
 }
-function createVoxelModel(){
- if(modelGroup){
-  scene.remove(modelGroup);
-  modelGroup.traverse(o=>{
-   if(!o.isMesh)return;
-   o.geometry.dispose();
-   const mats=Array.isArray(o.material)?o.material:[o.material];
-   mats.forEach(m=>{if(m.map)m.map.dispose();if(m.bumpMap)m.bumpMap.dispose();m.dispose();});
-  });
+function createContourShell(info,depth){
+ const positions=[],indices=[],groups=[];
+ const points=info.world;
+ const n=points.length;
+ for(let i=0;i<n;i++){
+  const a=points[i],b=points[(i+1)%n],base=positions.length/3;
+  positions.push(a[0],a[1],-depth/2,b[0],b[1],-depth/2,b[0],b[1],depth/2,a[0],a[1],depth/2);
+  indices.push(base,base+1,base+2,base,base+2,base+3);
+  const dx=b[0]-a[0],dy=b[1]-a[1],midY=(a[1]+b[1])/2;
+  const slope=Math.abs(dy)/(Math.abs(dx)+.0001);
+  const roofFace=midY>info.planeHeight*.60&&(slope>.12||midY>info.planeHeight*.84);
+  groups.push({start:i*6,count:6,materialIndex:roofFace?1:0});
  }
+ const geometry=new THREE.BufferGeometry();
+ geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+ geometry.setIndex(indices);
+ for(const g of groups)geometry.addGroup(g.start,g.count,g.materialIndex);
+ geometry.computeVertexNormals();
+ const wallMaterial=new THREE.MeshStandardMaterial({color:0x9b9b8e,roughness:1,metalness:0,flatShading:QUALITY_PRESETS[currentQuality].flat,side:THREE.DoubleSide});
+ const roofMaterial=new THREE.MeshStandardMaterial({color:0x343b3c,roughness:1,metalness:0,flatShading:QUALITY_PRESETS[currentQuality].flat,side:THREE.DoubleSide});
+ const mesh=new THREE.Mesh(geometry,[wallMaterial,roofMaterial]);
+ mesh.name='Building_Contour_Extrusion_Walls_And_Roof';
+ return mesh;
+}
+function disposeCurrentModel(){
+ if(!modelGroup)return;
+ scene.remove(modelGroup);
+ modelGroup.traverse(o=>{
+  if(!o.isMesh)return;
+  o.geometry?.dispose();
+  const materials=Array.isArray(o.material)?o.material:[o.material];
+  materials.forEach(m=>{if(m.map)m.map.dispose();if(m.bumpMap)m.bumpMap.dispose();m.dispose();});
+ });
+ modelGroup=null;
+}
+function createFacadeShellModel(){
+ disposeCurrentModel();
  const width=Number($('width').value),height=Number($('height').value),depth=Number($('depth').value);
- const size={x:width/GRID,y:height/GRID,z:depth/GRID};
- const buckets=Object.fromEntries(directions.map(d=>[d,{positions:[],uvs:[],indices:[]}]));
- const inside=(x,y,z)=>x>=0&&y>=0&&z>=0&&x<GRID&&y<GRID&&z<GRID&&occupancy[gridIndex(x,y,z)]===1;
- for(let y=0;y<GRID;y++)for(let z=0;z<GRID;z++)for(let x=0;x<GRID;x++){
-  if(!inside(x,y,z))continue;
-  const x0=x/GRID,x1=(x+1)/GRID;
-  const y0=y/GRID,y1=(y+1)/GRID;
-  const z0=z/GRID,z1=(z+1)/GRID;
-  if(!inside(x,y,z+1))addFaceQuad(buckets.front,'front',[{x:x0,y:y0,z:z1},{x:x1,y:y0,z:z1},{x:x1,y:y1,z:z1},{x:x0,y:y1,z:z1}],width,height,depth);
-  if(!inside(x,y,z-1))addFaceQuad(buckets.back,'back',[{x:x1,y:y0,z:z0},{x:x0,y:y0,z:z0},{x:x0,y:y1,z:z0},{x:x1,y:y1,z:z0}],width,height,depth);
-  if(!inside(x-1,y,z))addFaceQuad(buckets.left,'left',[{x:x0,y:y0,z:z1},{x:x0,y:y0,z:z0},{x:x0,y:y1,z:z0},{x:x0,y:y1,z:z1}],width,height,depth);
-  if(!inside(x+1,y,z))addFaceQuad(buckets.right,'right',[{x:x1,y:y0,z:z0},{x:x1,y:y0,z:z1},{x:x1,y:y1,z:z1},{x:x1,y:y1,z:z0}],width,height,depth);
-  if(!inside(x,y+1,z))addFaceQuad(buckets.top,'top',[{x:x0,y:y1,z:z0},{x:x1,y:y1,z:z0},{x:x1,y:y1,z:z1},{x:x0,y:y1,z:z1}],width,height,depth);
-  if(!inside(x,y-1,z))addFaceQuad(buckets.bottom,'bottom',[{x:x0,y:y0,z:z1},{x:x1,y:y0,z:z1},{x:x1,y:y0,z:z0},{x:x0,y:y0,z:z0}],width,height,depth);
- }
- const group=new THREE.Group();group.name='Secret_Tales_Six_View_LowPoly_Building';
- let facePolygons=0;
- for(const direction of directions){
-  const b=buckets[direction];if(!b.indices.length)continue;
-  const geometry=new THREE.BufferGeometry();
-  geometry.setAttribute('position',new THREE.Float32BufferAttribute(b.positions,3));
-  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(b.uvs,2));
-  geometry.setIndex(b.indices);geometry.computeVertexNormals();
-  const texture=textureFor(direction);
-  const bumpMap=texture?reliefTextureFor(direction):null;
-  const material=new THREE.MeshStandardMaterial({
-   color:texture?0xffffff:colors[direction],
-   map:texture,
-   bumpMap,
-   bumpScale:texture?0.035:0,
-   roughness:1,
-   metalness:0,
-   flatShading:QUALITY_PRESETS[currentQuality].flat,
-   side:THREE.DoubleSide
-  });
-  const mesh=new THREE.Mesh(geometry,material);mesh.name='Building_'+direction.toUpperCase()+'_Textured_Faces';mesh.userData.face=direction;group.add(mesh);
-  facePolygons+=b.indices.length/3;
- }
- // Add finely subdivided photo-derived facade relief over the voxel shell.
- // The shell supplies mass and side depth; these surfaces restore crisp windows,
- // signage, balcony rails and roof edges at oblique viewing angles.
- for(const face of ['front','back']){
-  const relief=createFacadeReliefMesh(face,width,height,depth);
-  if(relief)group.add(relief);
- }
+ const frontInfo=createMaskShapeInfo('front',width,height);
+ if(!frontInfo)throw new Error('Die Frontkontur konnte nicht als geschlossene Gebäudefläche aufgebaut werden. Bitte Hintergrund prüfen.');
+ const group=new THREE.Group();group.name='Secret_Tales_Lightweight_Facade_Shell';
+ group.add(createContourShell(frontInfo,depth));
+
+ const front=createTexturedShapeMesh(frontInfo,'front',{z:depth/2+.012},{});
+ if(front)group.add(front);
+ const backName=faceData.back&&faceData.back.maskValid?'back':'front';
+ const backInfo=backName==='front'?frontInfo:createMaskShapeInfo('back',width,height);
+ const back=createTexturedShapeMesh(backInfo,backName,{z:-depth/2-.012},{y:Math.PI},backName==='front');
+ if(back)group.add(back);
+
+ // Side photos become two flat textured side planes; if no photo exists,
+ // the thin extruded contour remains visible as a neutral low-poly side.
+ const leftInfo=createMaskShapeInfo('left',depth,height);
+ const left=leftInfo&&faceData.left?createTexturedShapeMesh(leftInfo,'left',{x:-width/2-.012},{y:-Math.PI/2}):null;
+ if(left)group.add(left);
+ const rightInfo=createMaskShapeInfo('right',depth,height);
+ const right=rightInfo&&faceData.right?createTexturedShapeMesh(rightInfo,'right',{x:width/2+.012},{y:Math.PI/2}):null;
+ if(right)group.add(right);
+
+ // An optional top image becomes a separate roof cap. The front silhouette
+ // extrusion already creates the gable/ridge slopes between front and back.
+ const topInfo=createMaskShapeInfo('top',width,depth);
+ const roof=topInfo&&faceData.top?createTexturedShapeMesh(topInfo,'top',{y:height+.012},{x:-Math.PI/2}):null;
+ if(roof)group.add(roof);
+
  modelGroup=group;scene.add(group);
  const max=Math.max(width,height,depth);
- controls.target.set(0,height/2,0);camera.position.set(width*.85,height*.7,Math.max(depth*1.7,max*1.7));camera.near=.01;camera.far=max*40;camera.updateProjectionMatrix();controls.update();
- voxelCount=occupancy.reduce((sum,value)=>sum+value,0);
- $('statVoxels').textContent=String(voxelCount);
+ controls.target.set(0,height/2,0);
+ camera.position.set(width*.85,height*.7,Math.max(depth*1.7,max*1.7));
+ camera.near=.01;camera.far=max*40;camera.updateProjectionMatrix();controls.update();
+ let triangles=0,contourPoints=frontInfo.points.length;
+ group.traverse(o=>{if(o.isMesh&&o.geometry)triangles+=o.geometry.index?o.geometry.index.count/3:o.geometry.attributes.position.count/3;});
+ $('statVoxels').textContent=String(contourPoints);
  $('widthOut').textContent=fmt(width);$('heightOut').textContent=fmt(height);$('depthOut').textContent=fmt(depth);
- $('modelState').textContent='Form generiert · '+Math.round(facePolygons/2)+' Dreiecke';
+ $('modelState').textContent='Flächenmodell · '+Math.round(triangles)+' Dreiecke';
  generated=true;$('glbBtn').disabled=false;$('jsonBtn').disabled=false;$('rebuildBtn').disabled=false;
  renderer.render(scene,camera);
 }
 async function recognizeAndBuild(){
  if(!faceData.front){say('Bitte zuerst die Frontansicht hochladen.','warn');return;}
- $('analyzeBtn').disabled=true;$('analyzeBtn').textContent='FORM WIRD ERKANNT …';
+ $('analyzeBtn').disabled=true;$('analyzeBtn').textContent='KONTUREN WERDEN ERKANNT …';
  try{
   for(const name of faceNames)if(faceData[name]){detectMask(name);setFacePreview(name);}
   if(!faceData.front.maskValid){
@@ -708,20 +742,17 @@ async function recognizeAndBuild(){
    return;
   }
   const projections=faceNames.filter(name=>faceData[name]&&faceData[name].maskValid);
-  const built=buildOccupancy();
-  occupancy=built.grid;
-  if(!occupancy.some(v=>v)){say('Aus den Ansichten konnte keine Gebäudeform gebildet werden. Prüfe die Hintergrundauswahl und erhöhe die Toleranz.','error');return;}
-  createVoxelModel();
+  createFacadeShellModel();
   const skipped=faceNames.filter(name=>faceData[name]&&!faceData[name].maskValid);
-  const fallbackNote=built.usedFrontOnly?' Die zusätzlichen Silhouetten passten nicht zusammen; deshalb wurde die Frontform als Volumen extrudiert.':'';
-  const message='Form erkannt: '+projections.length+' Ansichten wurden für die Geometrie verwendet. Low-Poly-Modell mit '+Math.round(facePolygonsFallback())+' Dreiecken aufgebaut.'+fallbackNote+(skipped.length?' Nicht sicher erkannte Ansichten bleiben als Texturen verfügbar: '+skipped.join(', '):'');
-  say(message,built.usedFrontOnly?'warn':'good');
- }catch(error){say('Formerkennung fehlgeschlagen: '+error.message,'error');}
+  const note=skipped.length?' Nicht sicher erkannte Ansichten wurden nicht als Geometrie verwendet: '+skipped.join(', '):'';
+  const message='Konturen erkannt: '+projections.length+' Ansichten verarbeitet. Leichtes Flächenmodell mit '+Math.round(facePolygonsFallback())+' Dreiecken und '+$('statVoxels').textContent+' Front-Konturpunkten erstellt. Dachschrägen und Gebäudeecken folgen der erkannten Außenkontur.'+note;
+  say(message,'good');
+ }catch(error){console.error(error);say('Flächenrekonstruktion fehlgeschlagen: '+error.message,'error');}
  finally{$('analyzeBtn').disabled=!faceData.front;$('analyzeBtn').textContent='✦ FORM ERKENNEN & 3D GENERIEREN';}
 }
 function facePolygonsFallback(){if(!modelGroup)return 0;let tris=0;modelGroup.traverse(o=>{if(o.isMesh)tris+=o.geometry.index?o.geometry.index.count/3:o.geometry.attributes.position.count/3;});return tris;}
 $('analyzeBtn').addEventListener('click',recognizeAndBuild);
-$('rebuildBtn').addEventListener('click',()=>{if(!occupancy)return;createVoxelModel();say('Das erkannte Low-Poly-Modell wurde mit den neuen Maßen neu aufgebaut.','good');});
+$('rebuildBtn').addEventListener('click',()=>{if(!faceData.front||!faceData.front.maskValid)return;try{createFacadeShellModel();say('Leichtes Flächenmodell mit den neuen Maßen neu aufgebaut.','good');}catch(error){say('Neuaufbau fehlgeschlagen: '+error.message,'error');}});
 ['width','height','depth'].forEach(id=>$(id).addEventListener('input',()=>{$(id+'Val').textContent=fmt($(id).value);}));
 $('homeBtn').addEventListener('click',()=>{camera.position.set(8,6,9);controls.target.set(0,3,0);controls.update();});
 $('resetBtn').addEventListener('click',()=>{
@@ -760,19 +791,19 @@ $('glbBtn').addEventListener('click',()=>{
  },error=>{$('exportStatus').textContent='GLB-Export fehlgeschlagen: '+(error&&error.message?error.message:'Unbekannter Fehler');$('glbBtn').disabled=false;},{binary:true,onlyVisible:true});
 });
 $('jsonBtn').addEventListener('click',()=>{
- if(!occupancy)return;
+ if(!generated)return;
  const payload={
-  generator:'Secret Tales Low Building Studio',version:4,quality:currentQuality,qualitySettings:{analysisResolution:ANALYSIS,voxelResolution:GRID,facadeSegments:FACADE_SEGMENTS,facadeReliefDepth:FACADE_RELIEF_DEPTH,flatShading:QUALITY_PRESETS[currentQuality].flat},
+  generator:'Secret Tales Lightweight Facade Shell',version:5,quality:currentQuality,qualitySettings:{analysisResolution:ANALYSIS,maxContourPoints:MAX_CONTOUR_POINTS,textureResolution:TEXTURE_SIZE},
   dimensions:{width:Number($('width').value),height:Number($('height').value),depth:Number($('depth').value)},
-  voxelResolution:{x:GRID,y:GRID,z:GRID},occupancy:Array.from(occupancy),
+  geometryMethod:'contour-extruded facade shell; flat textured front/back/side/top surfaces; no voxel grid',
   imageFormat:'mixed (WebP when available, otherwise JPEG)',textureSize:{width:TEXTURE_SIZE,height:TEXTURE_SIZE},
   faces:Object.fromEntries(faceNames.filter(n=>faceData[n]).map(n=>[n,{fileName:faceData[n].fileName,dataUrl:faceData[n].dataUrl,maskValid:faceData[n].maskValid,foregroundRatio:faceData[n].ratio}]))
  };
  const blob=new Blob([JSON.stringify(payload)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='secret-tales-lowpoly-building.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);
- $('exportStatus').textContent='JSON mit Formraster, Maßen und allen WebP-Texturen exportiert.';
+ $('exportStatus').textContent='JSON mit Gebäude-Konturen, Maßen und Seiten-Texturen exportiert.';
 });
-countFaces();$('toleranceOut').textContent=$('tolerance').value;applyQuality('medium',false);applyTextureResolution('528',false);
+countFaces();$('toleranceOut').textContent=$('tolerance').value;applyQuality('medium',false);$('textureResolution').value='528';$('textureSummary').textContent='528 × 528';
 </script>
 </body>
 </html>
