@@ -151,7 +151,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
    <div class="panel-body" style="padding-top:8px;padding-bottom:8px">
     <div class="field"><label for="edgeRefinement">KANTENVERBESSERUNG & OBERFLÄCHEN-GLÄTTUNG</label><output id="edgeRefinementValue">55 %</output></div>
     <input id="edgeRefinement" type="range" min="0" max="100" step="1" value="55" style="width:100%">
-    <div class="hint">Links: flache, leichte Flächen. Rechts: feinere Dreiecksunterteilung und dezentes Relief. Seitenfotos werden auf die vollständige linke/rechte Seitenkontur einschließlich Sockel gelegt. Leicht schräge und stufige Außenkanten werden toleranter erkannt. Dach und Boden bleiben neutral, solange kein eigenes Foto hochgeladen ist.</div>
+    <div class="hint">Links: flache, leichte Flächen. Rechts: feinere Dreiecksunterteilung und dezentes Relief. Seitenfotos werden anhand der tatsächlichen Außenrichtung der Dreiecksflächen zugeordnet – nicht anhand eines starren X-Rand-Abstands. Dadurch werden auch zurückgesetzte obere Seitenwände und der Sockel texturiert. Dach und Boden bleiben ohne eigenes Foto neutral.</div>
    </div>
    <div class="panel-body">
     <strong style="font-size:10px;letter-spacing:.8px">FORM & GRÖSSE</strong>
@@ -747,18 +747,23 @@ function createUnifiedBuildingMesh(frontInfo,width,height,depth){
   const leftDistance=Math.abs(midX-minX),rightDistance=Math.abs(midX-maxX);
   const isBottom=Math.max(p[1],q[1])<=Math.max(.04,height*.018);
   const roofSlope=Math.abs(dy)>.045&&Math.abs(dx)>.04&&midY>height*.55;
-  const sideIsVertical=Math.abs(dy)>=Math.max(.015,Math.abs(dx)*.25);
+  // Calculate the actual outward direction of each front-contour edge.
+  // This is more reliable than comparing its midpoint to a global X bound:
+  // stepped upper floors and roof setbacks can move side edges inward.
+  const nx=orientation>0?dy:-dy,ny=orientation>0?-dx:dx;
+  const norm=Math.hypot(nx,ny)||1;
+  const normal=[nx/norm,ny/norm,0];
+  const sideFacing=Math.abs(normal[0])>=.45;
   const hasSidePhoto=!!(faceData.left||faceData.right);
   let mat='wall';
-  // The actual side boundary may be slightly slanted or stepped. A tolerant
-  // envelope catches the complete side wall down to the plinth, while roof
-  // and bottom edges stay untextured unless their own image was uploaded.
+  // Side photos skin every side-facing wall contour segment, including
+  // setbacks, upper side walls and the plinth. Roof/floor stay neutral unless
+  // the user explicitly uploads their own roof/floor image.
   if(isBottom&&faceData.bottom)mat='bottom';
   else if(isBottom)mat='wall';
   else if(roofSlope&&faceData.top)mat='roof';
   else if(roofSlope)mat='wall';
-  else if(hasSidePhoto&&sideIsVertical&&leftDistance<=edgeTolerance)mat='left';
-  else if(hasSidePhoto&&sideIsVertical&&rightDistance<=edgeTolerance)mat='right';
+  else if(hasSidePhoto&&sideFacing)mat=normal[0]<0?'left':'right';
 
   const textureFace=mat==='roof'?'top':(mat==='bottom'?'bottom':mat);
   const fallbackFace=mat==='left'
@@ -779,8 +784,6 @@ function createUnifiedBuildingMesh(frontInfo,width,height,depth){
     ?textureUvForFace(fallbackFace,q[0]/width+.5,(depth/2)/depth)
     :[q[0]/width+.5,q[1]/height];
   const sampler=fallbackFace&&faceData[fallbackFace]?getReliefSampler(fallbackFace):null;
-  const nx=orientation>0?dy:-dy,ny=orientation>0?-dx:dx;
-  const norm=Math.hypot(nx,ny)||1,normal=[nx/norm,ny/norm,0];
   const rows=(mat==='left'||mat==='right'||mat==='roof'||mat==='bottom')?divisionsAlong:1;
   const cols=(mat==='left'||mat==='right'||mat==='roof'||mat==='bottom')?divisionsDepth:1;
   const grid=[];
