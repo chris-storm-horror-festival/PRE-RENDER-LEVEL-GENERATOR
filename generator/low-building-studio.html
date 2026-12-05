@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101510">
+<title>Secret Tales · Low Building Studio</title>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"}}
+</script>
+<style>
+:root{color-scheme:dark;--bg:#0e140f;--panel:#172019;--line:#35443a;--muted:#9ba99f;--text:#e7eee8;--green:#a4d16e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,sans-serif}
+header{height:60px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid var(--line);background:#121a15;position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:center;gap:10px}.logo{width:32px;height:32px;background:var(--green);color:#152014;display:grid;place-items:center;font-weight:900;border-radius:4px}
+.brand small{display:block;color:#9eb36f;font-size:9px;letter-spacing:1.8px}.brand strong{font-size:12px;letter-spacing:.7px}
+a{color:var(--green);text-decoration:none}
+button,.upload-button{appearance:none;border:1px solid #53634f;background:#202d24;color:#e8f0e5;padding:11px 13px;border-radius:6px;font:700 11px/1.25 system-ui;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px}
+button.primary{background:var(--green);border-color:var(--green);color:#172014}
+button:hover,.upload-button:hover{border-color:var(--green);background:#2b3b2b}button.primary:hover{background:#b4df80}
+button:disabled{opacity:.42;cursor:not-allowed}
+main{width:min(1440px,100%);margin:0 auto;padding:16px}
+.intro{display:flex;justify-content:space-between;align-items:end;gap:16px;margin:6px 0 15px}
+h1{font-size:clamp(22px,3vw,32px);line-height:1.15;margin:0 0 6px}
+.intro p{color:var(--muted);max-width:760px;margin:0;font-size:12px}
+.pill{border:1px solid #53634f;color:#b9d994;padding:7px 10px;border-radius:4px;font-size:9px;white-space:nowrap}
+.layout{display:grid;grid-template-columns:minmax(320px,.9fr) minmax(390px,1.1fr);gap:12px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;min-width:0}
+.panel-head{padding:11px 13px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px}
+.panel-head strong{font-size:10px;letter-spacing:1px}.panel-body{padding:13px}
+.hint{color:var(--muted);font-size:10px;line-height:1.55}
+.face-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.face-card{border:1px solid #3c4a3e;border-radius:7px;background:#111914;padding:8px;min-width:0}
+.face-top{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:7px}
+.face-top strong{font-size:11px}.face-top small{color:#91a18f;font-size:9px}
+.face-preview{height:112px;background:repeating-conic-gradient(#1b251e 0% 25%,#131a15 0% 50%) 50%/14px 14px;border:1px dashed #475647;border-radius:4px;display:grid;place-items:center;overflow:hidden}
+.face-preview img{width:100%;height:100%;object-fit:contain;display:none}
+.face-preview span{color:#819187;font-size:10px;text-align:center;padding:8px}
+.face-actions{display:grid;grid-template-columns:1fr auto;gap:6px;margin-top:7px}
+.face-actions input{display:none}
+.face-actions button{min-width:0;width:100%;padding:8px 6px;font-size:9px}
+.face-actions .clear-face{width:38px;min-width:38px}
+.dimension-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:11px}
+.dimension{background:#111914;border:1px solid #334135;border-radius:5px;padding:8px}
+.dimension label{display:block;color:#bbc8bc;font-size:9px;margin-bottom:5px}
+.dimension output{display:block;color:var(--green);font-weight:800;font-size:12px}
+input[type=range]{width:100%;accent-color:var(--green)}
+.action-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.action-row>*{flex:1}
+.status{background:#101812;border:1px solid #344237;color:#afbeb2;padding:9px 10px;margin-top:10px;border-radius:4px;font-size:10px;line-height:1.5;min-height:34px}
+.status.good{border-color:#5b784a;color:#c2dea7}
+#modelCanvas{width:100%;height:520px;display:block;background:radial-gradient(ellipse at center,#253027,#0b100d 72%);touch-action:none}
+.viewer-foot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:9px 13px;border-top:1px solid var(--line);font-size:9px;color:var(--muted)}
+.summary{padding:10px;background:#111914;border:1px solid #344237;border-radius:5px;font-size:10px;color:#c5d2c7;margin-top:10px;line-height:1.6}
+#exportStatus{margin-top:8px}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.intro{align-items:flex-start;flex-direction:column}#modelCanvas{height:390px}}
+@media(max-width:540px){header{height:54px;padding:0 10px}.brand strong{font-size:10px}main{padding:10px}.panel-body{padding:10px}.face-grid{gap:7px}.face-preview{height:90px}.face-card{padding:7px}.dimension-grid{gap:5px}.dimension{padding:6px}#modelCanvas{height:320px}.pill{white-space:normal}}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand"><div class="logo">ST</div><div><small>SECRET TALES · QUICK TOOL</small><strong>LOW BUILDING STUDIO</strong></div></div>
+ <a href="./" style="font-size:10px">← STARTMENÜ</a>
+</header>
+<main>
+ <section class="intro">
+  <div><h1>Low-Version · Gebäude-Blockout</h1><p>Einfach die sechs Gebäudeseiten fotografieren oder hochladen. Jedes Bild wird direkt als Textur auf eine passende rechteckige 3D-Fläche gelegt. Maße einstellen, Modell drehen und als GLB exportieren – ohne KI-Verbindung und ohne API-Key.</p></div>
+  <div class="pill">6 SEITEN · DIREKTE TEXTUREN · MOBILFREUNDLICH</div>
+ </section>
+ <div class="layout">
+  <section class="panel">
+   <div class="panel-head"><strong>01 · GEBÄUDESEITEN HOCHLADEN</strong><span id="faceCount" class="hint">0 / 6 Texturen</span></div>
+   <div class="panel-body">
+    <p class="hint" style="margin-top:0">Tippe bei jeder Seite auf „Foto wählen“. Du kannst Bilder aus deiner Galerie auswählen oder direkt ein Foto aufnehmen. Nicht benötigte Seiten bleiben einfarbig.</p>
+    <div class="face-grid">
+     <div class="face-card" data-face="front">
+      <div class="face-top"><strong>FRONT</strong><small>Vorne · +Z</small></div>
+      <div class="face-preview"><img id="preview-front" alt="Fronttextur"><span id="empty-front">Noch kein Frontfoto</span></div>
+      <div class="face-actions"><label class="upload-button" for="file-front">＋ FOTO WÄHLEN</label><input id="file-front" type="file" accept="image/*"><button class="clear-face" data-clear="front" title="Foto entfernen">×</button></div>
+     </div>
+     <div class="face-card" data-face="back">
+      <div class="face-top"><strong>RÜCKSEITE</strong><small>Hinten · −Z</small></div>
+      <div class="face-preview"><img id="preview-back" alt="Rückseitentextur"><span id="empty-back">Noch kein Rückfoto</span></div>
+      <div class="face-actions"><label class="upload-button" for="file-back">＋ FOTO WÄHLEN</label><input id="file-back" type="file" accept="image/*"><button class="clear-face" data-clear="back" title="Foto entfernen">×</button></div>
+     </div>
+     <div class="face-card" data-face="left">
+      <div class="face-top"><strong>LINKE SEITE</strong><small>Links · −X</small></div>
+      <div class="face-preview"><img id="preview-left" alt="Linke Seitentextur"><span id="empty-left">Noch kein linkes Foto</span></div>
+      <div class="face-actions"><label class="upload-button" for="file-left">＋ FOTO WÄHLEN</label><input id="file-left" type="file" accept="image/*"><button class="clear-face" data-clear="left" title="Foto entfernen">×</button></div>
+     </div>
+     <div class="face-card" data-face="right">
+      <div class="face-top"><strong>RECHTE SEITE</strong><small>Rechts · +X</small></div>
+      <div class="face-preview"><img id="preview-right" alt="Rechte Seitentextur"><span id="empty-right">Noch kein rechtes Foto</span></div>
+      <div class="face-actions"><label class="upload-button" for="file-right">＋ FOTO WÄHLEN</label><input id="file-right" type="file" accept="image/*"><button class="clear-face" data-clear="right" title="Foto entfernen">×</button></div>
+     </div>
+     <div class="face-card" data-face="top">
+      <div class="face-top"><strong>DACH / OBEN</strong><small>Oben · +Y</small></div>
+      <div class="face-preview"><img id="preview-top" alt="Dachtextur"><span id="empty-top">Noch kein Dachfoto</span></div>
+      <div class="face-actions"><label class="upload-button" for="file-top">＋ FOTO WÄHLEN</label><input id="file-top" type="file" accept="image/*"><button class="clear-face" data-clear="top" title="Foto entfernen">×</button></div>
+     </div>
+     <div class="face-card" data-face="bottom">
+      <div class="face-top"><strong>BODEN / UNTEN</strong><small>Unten · −Y</small></div>
+      <div class="face-preview"><img id="preview-bottom" alt="Bodentextur"><span id="empty-bottom">Noch kein Bodenfoto</span></div>
+      <div class="face-actions"><label class="upload-button" for="file-bottom">＋ FOTO WÄHLEN</label><input id="file-bottom" type="file" accept="image/*"><button class="clear-face" data-clear="bottom" title="Foto entfernen">×</button></div>
+     </div>
+    </div>
+    <div class="summary">Die Zuordnung ist fest: Front = Vorderseite, Rückseite = hinten, links/rechts = Seiten, Dach = oben, Boden = unten. Das ist ein einfacher texturierter 3D-Blockout – keine automatische Rekonstruktion verdeckter Geometrie.</div>
+   </div>
+  </section>
+  <section class="panel">
+   <div class="panel-head"><strong>02 · LOW-POLY-VORSCHAU</strong><span class="hint">Drehen · Zoomen · Prüfen</span></div>
+   <canvas id="modelCanvas"></canvas>
+   <div class="viewer-foot"><span>Touch: mit einem Finger drehen, mit zwei Fingern zoomen</span><span id="textureInfo">PS1-Texturen · 1024 px max.</span></div>
+   <div class="panel-body">
+    <strong style="font-size:10px;letter-spacing:.8px">FORM & GRÖSSE</strong>
+    <div class="dimension-grid">
+     <div class="dimension"><label for="width">Breite</label><output id="widthOut">8,0 m</output><input id="width" type="range" min="2" max="30" step=".5" value="8"></div>
+     <div class="dimension"><label for="height">Höhe</label><output id="heightOut">6,0 m</output><input id="height" type="range" min="2" max="24" step=".5" value="6"></div>
+     <div class="dimension"><label for="depth">Tiefe</label><output id="depthOut">5,0 m</output><input id="depth" type="range" min="1" max="24" step=".5" value="5"></div>
+    </div>
+    <div class="action-row">
+     <button id="resetViewBtn">ANSICHT ZURÜCKSETZEN</button>
+     <button id="exportGlbBtn" class="primary">↓ GLB EXPORTIEREN</button>
+     <button id="exportJsonBtn">JSON EXPORTIEREN</button>
+    </div>
+    <div id="status" class="status good">Bereit. Lade eine oder mehrere Gebäudeseiten hoch.</div>
+    <p id="exportStatus" class="hint">Der GLB-Export enthält den texturierten 3D-Block. Die JSON-Datei enthält Maße und die hochgeladenen Texturbilder.</p>
+   </div>
+  </section>
+ </div>
+</main>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
+
+const $ = id => document.getElementById(id);
+const faceNames = ['front','back','left','right','top','bottom'];
+const faceImages = Object.fromEntries(faceNames.map(name=>[name,null]));
+const renderer = new THREE.WebGLRenderer({canvas:$('modelCanvas'),antialias:false,alpha:false});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.setClearColor(0x0b100d,1);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b100d);
+scene.add(new THREE.HemisphereLight(0xdce9dc,0x293025,2.1));
+const sun = new THREE.DirectionalLight(0xffedcf,2.0);
+sun.position.set(-5,9,7);
+scene.add(sun);
+const camera = new THREE.PerspectiveCamera(42,1,.05,1000);
+camera.position.set(8,6,9);
+const controls = new OrbitControls(camera,renderer.domElement);
+controls.enableDamping = true;
+controls.target.set(0,3,0);
+scene.add(new THREE.GridHelper(32,32,0x40513f,0x263328));
+const buildingRoot = new THREE.Group();
+scene.add(buildingRoot);
+let currentMesh = null;
+
+function resize(){
+ const w=renderer.domElement.clientWidth||800;
+ const h=renderer.domElement.clientHeight||500;
+ renderer.setSize(w,h,false);
+ camera.aspect=w/h;
+ camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(renderer.domElement);
+resize();
+(function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)})();
+
+function say(message,good=true){
+ $('status').textContent=message;
+ $('status').className='status'+(good?' good':'');
+}
+function compressPhoto(file){
+ return new Promise((resolve,reject)=>{
+  const src=URL.createObjectURL(file);
+  const img=new Image();
+  img.onload=()=>{
+   try{
+    const scale=Math.min(1,1024/Math.max(img.naturalWidth,img.naturalHeight));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+    canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+    const ctx=canvas.getContext('2d',{alpha:false});
+    ctx.fillStyle='#252d27';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.imageSmoothingEnabled=true;
+    ctx.imageSmoothingQuality='high';
+    ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    const data=canvas.toDataURL('image/webp',.88);
+    URL.revokeObjectURL(src);
+    resolve(data);
+   }catch(error){URL.revokeObjectURL(src);reject(error)}
+  };
+  img.onerror=()=>{URL.revokeObjectURL(src);reject(new Error('Bild konnte nicht geöffnet werden.'))};
+  img.src=src;
+ });
+}
+function faceTexture(dataUri,faceWidth,faceHeight){
+ if(!dataUri)return null;
+ const img=new Image();
+ img.src=dataUri;
+ const canvas=document.createElement('canvas');
+ const ratio=Math.max(.15,Math.min(6,faceWidth/Math.max(.01,faceHeight)));
+ const height=1024;
+ const width=Math.max(128,Math.min(2048,Math.round(height*ratio)));
+ canvas.width=width;
+ canvas.height=height;
+ const ctx=canvas.getContext('2d');
+ ctx.fillStyle='#252d27';
+ ctx.fillRect(0,0,width,height);
+ const scale=Math.min(width/img.width,height/img.height);
+ const drawW=img.width*scale;
+ const drawH=img.height*scale;
+ ctx.imageSmoothingEnabled=false;
+ ctx.drawImage(img,(width-drawW)/2,(height-drawH)/2,drawW,drawH);
+ const texture=new THREE.CanvasTexture(canvas);
+ texture.colorSpace=THREE.SRGBColorSpace;
+ texture.magFilter=THREE.NearestFilter;
+ texture.minFilter=THREE.NearestFilter;
+ texture.generateMipmaps=false;
+ texture.needsUpdate=true;
+ return texture;
+}
+function makeMaterial(key,w,h,color){
+ const texture=faceImages[key]?faceTexture(faceImages[key],w,h):null;
+ return new THREE.MeshStandardMaterial({
+  color:texture?0xffffff:color,
+  map:texture||null,
+  roughness:1,
+  metalness:0,
+  flatShading:true
+ });
+}
+function renderModel(){
+ const width=Number($('width').value);
+ const height=Number($('height').value);
+ const depth=Number($('depth').value);
+ for(const child of [...buildingRoot.children]){
+  buildingRoot.remove(child);
+  if(child.geometry)child.geometry.dispose();
+  if(child.material){
+   for(const material of Array.isArray(child.material)?child.material:[child.material]){
+    if(material.map)material.map.dispose();
+    material.dispose();
+   }
+  }
+ }
+ const materials=[
+  makeMaterial('right',depth,height,0x777e70),
+  makeMaterial('left',depth,height,0x656e63),
+  makeMaterial('top',width,depth,0x514b40),
+  makeMaterial('bottom',width,depth,0x42463e),
+  makeMaterial('front',width,height,0x99917d),
+  makeMaterial('back',width,height,0x777d70)
+ ];
+ const geometry=new THREE.BoxGeometry(width,height,depth,1,1,1);
+ currentMesh=new THREE.Mesh(geometry,materials);
+ currentMesh.position.y=height/2;
+ currentMesh.name='SecretTales_Textured_LowPoly_Building';
+ buildingRoot.add(currentMesh);
+ $('widthOut').textContent=width.toFixed(1).replace('.',',')+' m';
+ $('heightOut').textContent=height.toFixed(1).replace('.',',')+' m';
+ $('depthOut').textContent=depth.toFixed(1).replace('.',',')+' m';
+ $('faceCount').textContent=faceNames.filter(name=>faceImages[name]).length+' / 6 Texturen';
+}
+function cameraHome(){
+ camera.position.set(8,6,9);
+ controls.target.set(0,3,0);
+ controls.update();
+}
+function updatePreview(name){
+ const preview=$('preview-'+name);
+ const empty=$('empty-'+name);
+ if(faceImages[name]){
+  preview.src=faceImages[name];
+  preview.style.display='block';
+  empty.style.display='none';
+ }else{
+  preview.removeAttribute('src');
+  preview.style.display='none';
+  empty.style.display='block';
+ }
+}
+for(const name of faceNames){
+ $('file-'+name).addEventListener('change',async event=>{
+  const file=event.target.files&&event.target.files[0];
+  if(!file)return;
+  if(!file.type.startsWith('image/')){say('Bitte eine Bilddatei auswählen.',false);return}
+  try{
+   faceImages[name]=await compressPhoto(file);
+   updatePreview(name);
+   renderModel();
+   say('Textur für '+name.toUpperCase()+' hinzugefügt und auf die passende 3D-Seite gelegt.');
+  }catch(error){say(error.message,false)}
+  event.target.value='';
+ });
+}
+document.querySelectorAll('[data-clear]').forEach(button=>{
+ button.addEventListener('click',()=>{
+  const name=button.dataset.clear;
+  faceImages[name]=null;
+  updatePreview(name);
+  renderModel();
+  say('Textur für '+name.toUpperCase()+' entfernt.');
+ });
+});
+['width','height','depth'].forEach(id=>$(id).addEventListener('input',renderModel));
+$('resetViewBtn').addEventListener('click',cameraHome);
+$('exportGlbBtn').addEventListener('click',()=>{
+ $('exportStatus').textContent='Erstelle GLB mit eingebetteten Texturen …';
+ $('exportGlbBtn').disabled=true;
+ new GLTFExporter().parse(buildingRoot,result=>{
+  try{
+   const blob=new Blob([result],{type:'model/gltf-binary'});
+   const url=URL.createObjectURL(blob);
+   const link=document.createElement('a');
+   link.href=url;
+   link.download='secret-tales-low-building.glb';
+   link.click();
+   setTimeout(()=>URL.revokeObjectURL(url),4000);
+   $('exportStatus').textContent='GLB exportiert. Die hochgeladenen Texturen sind eingebettet.';
+  }catch(error){$('exportStatus').textContent='Export fehlgeschlagen: '+error.message}
+  $('exportGlbBtn').disabled=false;
+ },error=>{
+  $('exportStatus').textContent='GLB-Export fehlgeschlagen: '+(error&&error.message?error.message:'Unbekannter Fehler');
+  $('exportGlbBtn').disabled=false;
+ },{binary:true,onlyVisible:true});
+});
+$('exportJsonBtn').addEventListener('click',()=>{
+ const data={
+  generator:'Secret Tales Low Building Studio',
+  version:1,
+  dimensions:{width:Number($('width').value),height:Number($('height').value),depth:Number($('depth').value)},
+  textures:faceImages
+ };
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement('a');
+ link.href=url;
+ link.download='secret-tales-low-building.json';
+ link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),4000);
+ $('exportStatus').textContent='JSON exportiert. Die Texturbilder sind in der JSON-Datei enthalten.';
+});
+renderModel();
+</script>
+</body>
+</html>
