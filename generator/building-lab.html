@@ -780,8 +780,8 @@ function addFacadeTexture(group,shape,layout,width,height,depth){
   mesh.userData.role='facadeTexture';group.add(mesh);return mesh;
 }
 function addAlphaFacadeTexture(group,width,height,depth,layout){
-  // A transparent PNG must not sit in front of a solid extruded wall: that would fill every fence gap.
-  // Use a single textured plane so transparent pixels remain real see-through openings in the 3D preview.
+  // Keep the PNG's alpha holes open while making the depth slider visibly affect the model.
+  // A small stack of alpha-textured planes creates a layered cutout volume without filling fence gaps.
   const geometry=new THREE.PlaneGeometry(width,height);
   const uv=geometry.getAttribute('uv');
   for(let i=0;i<uv.count;i++){
@@ -792,8 +792,15 @@ function addAlphaFacadeTexture(group,width,height,depth,layout){
   uv.needsUpdate=true;
   const texture=new THREE.CanvasTexture(textureCanvas);texture.colorSpace=THREE.SRGBColorSpace;texture.needsUpdate=true;
   const material=new THREE.MeshBasicMaterial({map:texture,transparent:true,alphaTest:.01,side:THREE.DoubleSide,depthWrite:true});
-  const mesh=new THREE.Mesh(geometry,material);mesh.position.set(width/2,height/2,depth+.025);
-  mesh.name='Building_Transparent_PNG_Facade';mesh.userData.role='facadeTexture';mesh.renderOrder=5;group.add(mesh);return mesh;
+  const layers=Math.max(2,Math.min(16,Math.ceil(depth*3)+1));
+  for(let i=0;i<layers;i++){
+    const z=.025+(depth*i/(layers-1));
+    const mesh=new THREE.Mesh(geometry,material);
+    mesh.position.set(width/2,height/2,z);
+    mesh.name=i===0?'Building_Transparent_PNG_Facade':'Building_Transparent_PNG_Depth_'+i;
+    mesh.userData.role='facadeTexture';mesh.renderOrder=5+i;group.add(mesh);
+  }
+  return group.children.find(child=>child.name==='Building_Transparent_PNG_Facade');
 }
 function detectFacadeOpenings(){
   if(!foregroundMask||!imagePixels||!bounds)return[];
@@ -1098,6 +1105,3 @@ async function exportBuilding(){
 $('exportBtn').addEventListener('click',exportBuilding);
 function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);}
 animate();
-</script>
-</body>
-</html>
