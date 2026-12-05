@@ -200,8 +200,6 @@ function compressPhoto(file){
 }
 function faceTexture(dataUri,faceWidth,faceHeight){
  if(!dataUri)return null;
- const img=new Image();
- img.src=dataUri;
  const canvas=document.createElement('canvas');
  const ratio=Math.max(.15,Math.min(6,faceWidth/Math.max(.01,faceHeight)));
  const height=1024;
@@ -211,17 +209,23 @@ function faceTexture(dataUri,faceWidth,faceHeight){
  const ctx=canvas.getContext('2d');
  ctx.fillStyle='#252d27';
  ctx.fillRect(0,0,width,height);
- const scale=Math.min(width/img.width,height/img.height);
- const drawW=img.width*scale;
- const drawH=img.height*scale;
- ctx.imageSmoothingEnabled=false;
- ctx.drawImage(img,(width-drawW)/2,(height-drawH)/2,drawW,drawH);
  const texture=new THREE.CanvasTexture(canvas);
  texture.colorSpace=THREE.SRGBColorSpace;
  texture.magFilter=THREE.NearestFilter;
  texture.minFilter=THREE.NearestFilter;
  texture.generateMipmaps=false;
- texture.needsUpdate=true;
+ const img=new Image();
+ img.onload=()=>{
+  const scale=Math.min(width/img.width,height/img.height);
+  const drawW=img.width*scale;
+  const drawH=img.height*scale;
+  ctx.fillStyle='#252d27';
+  ctx.fillRect(0,0,width,height);
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(img,(width-drawW)/2,(height-drawH)/2,drawW,drawH);
+  texture.needsUpdate=true;
+ };
+ img.src=dataUri;
  return texture;
 }
 function makeMaterial(key,w,h,color){
