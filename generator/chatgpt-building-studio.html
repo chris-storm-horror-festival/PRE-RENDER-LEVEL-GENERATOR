@@ -52,8 +52,15 @@ main{width:min(1480px,100%);margin:0 auto;padding:18px}.intro{display:flex;align
      <p class="hint">Die KI schätzt Maße, Dachform und sichtbare Gebäudeteile. Die 3D-Form wird hier im Browser aus den GPT-Daten aufgebaut; die Frontfassade nutzt dein Originalfoto als pixelige PS1-Textur.</p>
      <div class="row"><button id="generateBtn" class="primary" disabled>✦ MIT CHATGPT ANALYSIEREN & 3D BAUEN</button></div>
      <div id="mainStatus" class="status">Lade ein Foto hoch, verbinde den OpenAI-Proxy und starte die Analyse.</div>
-     <details class="config">
-      <summary>OpenAI-Verbindung</summary>
+     <div id="localAccountPanel" class="config hidden">
+      <strong>ChatGPT-Konto · lokaler Modus</strong>
+      <p class="hint">Dieses Studio nutzt deine ChatGPT-Anmeldung über Codex auf diesem Mac. Kein OpenAI-API-Key und keine separate API-Abrechnung nötig.</p>
+      <div class="row"><button id="connectChatGPTBtn" class="primary">MIT CHATGPT VERBINDEN</button><button id="refreshChatGPTBtn">STATUS PRÜFEN</button></div>
+      <div id="localAccountStatus" class="status">Prüfe lokale ChatGPT-Verbindung …</div>
+      <p class="hint">Bitte das Terminalfenster geöffnet lassen. Die Nutzung unterliegt den Codex-Limits deines ChatGPT-Tarifs.</p>
+     </div>
+     <details id="remoteConfig" class="config">
+      <summary>OpenAI-API-Verbindung (Cloud-Modus)</summary>
       <p class="hint">Der OpenAI-API-Key bleibt ausschließlich als geschützte Railway-Variable gespeichert. Hier wird nur die Proxy-Adresse und dein Studio-Zugangscode hinterlegt.</p>
       <div class="config-row"><input id="apiUrl" type="url" placeholder="https://secret-tales-ai.up.railway.app"><button id="saveApiBtn">SPEICHERN</button></div>
       <div class="config-row"><input id="accessCode" type="password" autocomplete="off" placeholder="Studio-Zugangscode"><span class="hint" style="align-self:center">geschützt</span></div>
@@ -87,7 +94,7 @@ main{width:min(1480px,100%);margin:0 auto;padding:18px}.intro{display:flex;align
    </section>
   </div>
  </div>
- <p class="footnote">Ein einzelnes Foto zeigt keine Rückseite und keine exakten Maße. GPT rekonstruiert deshalb eine plausible Form; die sichtbare Front wird mit dem Originalfoto texturiert, Seiten und Rückseite werden als 3D-Flächen aufgebaut. Die OpenAI-API wird separat von deinem ChatGPT-Abo abgerechnet.</p>
+ <p class="footnote">Ein einzelnes Foto zeigt keine Rückseite und keine exakten Maße. GPT rekonstruiert deshalb eine plausible Form; die sichtbare Front wird mit dem Originalfoto texturiert, Seiten und Rückseite werden als 3D-Flächen aufgebaut. Der lokale Mac-Modus verwendet die Codex-Anmeldung deines ChatGPT-Tarifs. Der gehostete Cloud-Modus benötigt weiterhin einen eigenen Platform-API-Key.</p>
 </main>
 <script type="module">
 import * as THREE from 'three';
@@ -163,20 +170,24 @@ function apiBase(){
  if(!/^https:\/\//i.test(v))throw new Error('Die Proxy-URL muss mit https:// beginnen.');
  return v;
 }
+const LOCAL_CHATGPT_MODE = location.hostname === '127.0.0.1' && location.port === '43171';
 async function api(path,body=null){
- const base=apiBase();
+ const localPath=LOCAL_CHATGPT_MODE?('/api'+path):null;
+ const base=LOCAL_CHATGPT_MODE?null:apiBase();
  const accessCode=$('accessCode').value||localStorage.getItem('secretTalesStudioAccessCode')||'';
- const headers={'X-Studio-Access-Code':accessCode};
+ const headers=LOCAL_CHATGPT_MODE?{}:{'X-Studio-Access-Code':accessCode};
  const options=body===null?{method:'GET',headers}:{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body)};
  let response;
  try{
-  response=await fetch(base+path,options);
+  response=await fetch(LOCAL_CHATGPT_MODE?localPath:(base+path),options);
  }catch(networkError){
-  throw new Error('Der Railway-Server konnte nicht erreicht werden. Die Adresse wurde aktualisiert; lade die Seite einmal mit Cmd+Shift+R neu. Browser-Meldung: '+(networkError?.message||'Netzwerk/CORS-Fehler'));
+  throw new Error(LOCAL_CHATGPT_MODE
+   ? 'Die lokale Verbindung wurde unterbrochen. Bitte das Terminalfenster mit dem Secret-Tales-Server geöffnet lassen.'
+   : 'Der Railway-Server konnte nicht erreicht werden. Lade die Seite einmal mit Cmd+Shift+R neu. Browser-Meldung: '+(networkError?.message||'Netzwerk/CORS-Fehler'));
  }
  let data={};
  try{data=await response.json()}catch{}
- if(!response.ok)throw new Error(data.error||data.message||('Proxy-Fehler '+response.status));
+ if(!response.ok)throw new Error(data.error||data.message||('Verbindungsfehler '+response.status));
  return data;
 }
 async function compressImage(file){
@@ -275,6 +286,62 @@ $('testApiBtn').addEventListener('click',async()=>{
   $('apiStatus').textContent='OpenAI-Key akzeptiert · Modell: '+check.model+(check.modelListed?' · im Modellkatalog gelistet':' · Modellzugriff wird beim ersten Aufruf geprüft');
  }catch(error){$('apiStatus').textContent=error.message}
 });
+async function updateLocalChatGPTStatus(){
+ if(!LOCAL_CHATGPT_MODE)return;
+ try{
+  const response=await fetch('/api/health',{cache:'no-store'});
+  const data=await response.json();
+  const status=$('localAccountStatus');
+  $('localAccountPanel').classList.remove('hidden');
+  $('remoteConfig').classList.add('hidden');
+  if(!data.installed){
+   status.textContent='Codex CLI ist nicht installiert. Bitte die Startdatei START-SECRET-TALES-MAC.command verwenden.';
+   status.className='status warn';
+   $('connectChatGPTBtn').disabled=true;
+  }else if(data.authenticated){
+   status.textContent='✓ '+(data.message||'ChatGPT-Konto verbunden. Bildanalyse und Modellchat sind bereit.');
+   status.className='status good';
+   $('connectChatGPTBtn').textContent='CHATGPT VERBUNDEN';
+   $('connectChatGPTBtn').disabled=true;
+   $('generateBtn').disabled=!imageDataUri||busy;
+  }else{
+   status.textContent=data.message||'Noch nicht mit ChatGPT verbunden. Bitte jetzt anmelden.';
+   status.className='status warn';
+   $('connectChatGPTBtn').textContent='MIT CHATGPT VERBINDEN';
+   $('connectChatGPTBtn').disabled=false;
+  }
+ }catch(error){
+  $('localAccountPanel').classList.remove('hidden');
+  $('remoteConfig').classList.add('hidden');
+  $('localAccountStatus').textContent='Lokaler Server nicht erreichbar. Bitte START-SECRET-TALES-MAC.command im Terminal laufen lassen.';
+  $('localAccountStatus').className='status error';
+ }
+}
+$('connectChatGPTBtn').addEventListener('click',async()=>{
+ const status=$('localAccountStatus');
+ status.textContent='Starte ChatGPT-Anmeldung. Bitte das Terminalfenster beachten …';
+ try{
+  const response=await fetch('/api/login',{method:'POST'});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||'Anmeldung konnte nicht gestartet werden.');
+  status.textContent=data.message||'Bitte den Browser öffnen und mit ChatGPT anmelden.';
+  status.className='status warn';
+  setTimeout(updateLocalChatGPTStatus,3000);
+  setTimeout(updateLocalChatGPTStatus,8000);
+ }catch(error){
+  status.textContent=error.message;
+  status.className='status error';
+ }
+});
+$('refreshChatGPTBtn').addEventListener('click',updateLocalChatGPTStatus);
+if(LOCAL_CHATGPT_MODE){
+ $('localAccountPanel').classList.remove('hidden');
+ $('remoteConfig').classList.add('hidden');
+ $('apiStatus').textContent='Lokaler ChatGPT-Kontomodus aktiv.';
+ $('mainStatus').textContent='Prüfe ChatGPT-Anmeldung … Lade anschließend ein Gebäudefoto hoch.';
+ updateLocalChatGPTStatus();
+ setInterval(updateLocalChatGPTStatus,10000);
+}
 
 function mat(color,options={}){
  return new THREE.MeshStandardMaterial({color,roughness:1,metalness:0,flatShading:true,...options});
