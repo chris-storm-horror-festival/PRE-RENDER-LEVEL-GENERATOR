@@ -5,7 +5,7 @@
   button.id = 'secretTalesBuildingLabButton';
   button.type = 'button';
   button.textContent = '▧ KI-GEBÄUDE STUDIO';
-  button.title = 'Meshy AI PS1 Gebäudestudio öffnen';
+  button.title = 'ChatGPT PS1 Gebäudestudio öffnen';
   button.style.cssText = [
     'appearance:none',
     'border:1px solid #a6d574',
