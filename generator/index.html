@@ -3,106 +3,80 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101513">
-<title>Secret Tales · PSX Pre-Render Generator</title>
+<meta name="theme-color" content="#101510">
+<title>Secret Tales · Generator Hub</title>
 <style>
-:root{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif;background:#101513;color:#e8eee8}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px}
-main{width:min(620px,100%);background:#19221e;border:1px solid #35443b;border-radius:18px;padding:24px;box-shadow:0 20px 70px #0008}
-h1{font-size:clamp(22px,5vw,32px);margin:0 0 8px}p{color:#b9c8bd;line-height:1.55}
-.progress{height:8px;background:#303b34;border-radius:9px;overflow:hidden;margin:22px 0}.bar{height:100%;width:0;background:#91c879;transition:width .2s}
-small{color:#90a397}#status{font-size:14px;color:#d7e5d9}
+:root{color-scheme:dark;--bg:#0d130f;--panel:#172019;--line:#35443a;--muted:#9ba99f;--text:#e7eee8;--green:#a4d16e}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#26372b 0%,#111912 42%,#0b100d 100%);color:var(--text);font:14px/1.5 system-ui,-apple-system,sans-serif}
+header{height:66px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;border-bottom:1px solid #2d3b31;background:#101711cc;backdrop-filter:blur(12px)}
+.brand{display:flex;align-items:center;gap:12px}.logo{width:36px;height:36px;background:var(--green);color:#152014;display:grid;place-items:center;font-weight:1000;border-radius:4px;font-size:15px}
+.brand small{display:block;color:#9eb36f;font-size:9px;letter-spacing:2px}.brand strong{font-size:13px;letter-spacing:1.2px}
+main{width:min(1120px,100%);padding:32px 18px 50px;margin:0 auto}
+.kicker{font-size:10px;color:#a8cd7a;letter-spacing:2.4px;font-weight:800}
+h1{font-size:clamp(28px,5vw,48px);line-height:1.05;letter-spacing:-1.3px;margin:10px 0 12px}
+.lead{max-width:760px;color:#b1beb5;font-size:13px;margin:0}
+.section-head{display:flex;justify-content:space-between;align-items:end;gap:12px;margin:30px 0 12px}
+.section-head strong{font-size:11px;letter-spacing:1.4px}.section-head span{font-size:10px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.card{position:relative;display:flex;flex-direction:column;min-height:220px;padding:17px;border:1px solid #3b4b3e;background:linear-gradient(145deg,#1b281f,#131b16 72%);border-radius:9px;overflow:hidden;text-decoration:none;color:var(--text);transition:transform .15s ease,border-color .15s ease,background .15s ease}
+.card:hover{transform:translateY(-2px);border-color:#9ac56a;background:linear-gradient(145deg,#243329,#17221a 72%)}
+.card:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+.card-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.number{color:#9fc56e;font-size:10px;font-weight:900;letter-spacing:1.6px}
+.status{font-size:8px;letter-spacing:.8px;padding:5px 7px;border:1px solid #53634f;border-radius:3px;color:#bada98}
+.icon{font-size:30px;margin:20px 0 8px;line-height:1}
+h2{font-size:18px;margin:0 0 6px;letter-spacing:.1px}
+.desc{font-size:11px;color:#aebbb2;line-height:1.55;max-width:480px}
+.launch{margin-top:auto;padding-top:18px;color:var(--green);font-size:10px;font-weight:900;letter-spacing:1px}
+.card.featured{border-color:#728b52;background:linear-gradient(135deg,#263a29,#17251a)}
+.note{margin-top:16px;padding:12px 14px;border:1px solid #2f3c32;border-radius:6px;color:#9dad9f;font-size:10px;background:#11181299;line-height:1.6}
+footer{padding:0 20px 28px;text-align:center;color:#718075;font-size:9px;letter-spacing:.4px}
+@media(max-width:620px){header{height:58px;padding:0 12px}.brand strong{font-size:10px}main{padding:25px 11px 32px}.grid{grid-template-columns:1fr;gap:9px}.card{min-height:190px;padding:14px}.icon{margin:14px 0 7px}.section-head{margin-top:24px}.card:hover{transform:none}}
 </style>
 </head>
-<body><main>
-<h1>SECRET TALES<br>PSX PRE-RENDER GENERATOR</h1>
-<p>Der Editor wird aus dem GitHub-Upload geladen. Alpha 0.7 ergänzt die 3D-Einzelobjekt-Generierung, stabilere Textur-Erstellung und den separaten Low-Poly-Gebäudegenerator.</p>
-<div class="progress"><div class="bar" id="bar"></div></div>
-<div id="status">Lade Generator-Paket …</div>
-<p><small>Alpha 0.5.1 · Mac / iPhone / iPad · Für die KI-Segmentierung ist beim ersten Einsatz eine Internetverbindung erforderlich.</small></p>
+<body>
+<header>
+ <div class="brand"><div class="logo">ST</div><div><small>CHRIS STORM · DEVELOPMENT TOOLS</small><strong>SECRET TALES GENERATOR HUB</strong></div></div>
+ <span style="font-size:9px;color:#9aaa9e;letter-spacing:1px">BETA</span>
+</header>
+<main>
+ <div class="kicker">SECRET TALES · WORKSHOP</div>
+ <h1>Womit möchtest du<br>heute bauen?</h1>
+ <p class="lead">Alle Secret-Tales-Generatoren an einem Ort. Starte den schnellen Textur-Blockout für Gebäude oder öffne die umfangreicheren Werkzeuge für detailliertere Modelle und Level.</p>
+ <div class="section-head"><strong>GENERATOR AUSWÄHLEN</strong><span>Werkzeug anklicken, um es zu öffnen</span></div>
+ <div class="grid">
+  <a class="card featured" href="./low-building-studio.html">
+   <div class="card-top"><span class="number">01 · NEU</span><span class="status">OHNE KI-KEY</span></div>
+   <div class="icon">▦</div>
+   <h2>Low-Version · Gebäude</h2>
+   <div class="desc">Sechs Fotos für Front, Rückseite, links, rechts, Dach und Boden hochladen. Jede Aufnahme wird direkt auf eine rechteckige 3D-Fläche gelegt. Einfacher Low-Poly-Blockout mit GLB-Export – ideal zum schnellen Weiterarbeiten.</div>
+   <div class="launch">LOW BUILDING STUDIO ÖFFNEN →</div>
+  </a>
+  <a class="card" href="./building-lab.html">
+   <div class="card-top"><span class="number">02 · ADVANCED</span><span class="status">MULTI-VIEW</span></div>
+   <div class="icon">⬡</div>
+   <h2>Low-Poly Building Lab</h2>
+   <div class="desc">Der umfangreichere Gebäudegenerator mit Silhouetten-Erkennung, mehreren Ansichten, Bauteil-Analyse, Dach- und Fassadenelementen sowie OBJ-/GLB-Export.</div>
+   <div class="launch">BUILDING LAB ÖFFNEN →</div>
+  </a>
+  <a class="card" href="./chatgpt-building-studio.html">
+   <div class="card-top"><span class="number">03 · KI-STUDIO</span><span class="status">CHATGPT</span></div>
+   <div class="icon">✦</div>
+   <h2>ChatGPT Building Studio</h2>
+   <div class="desc">Gebäudefoto durch GPT analysieren lassen, eine 3D-Spezifikation erzeugen und Form, Fenster, Dach und Details per Chat verändern. Der gehostete Modus benötigt eine gültige OpenAI-API-Verbindung.</div>
+   <div class="launch">CHATGPT STUDIO ÖFFNEN →</div>
+  </a>
+  <a class="card" href="./pre-render-editor.html">
+   <div class="card-top"><span class="number">04 · LEVEL EDITOR</span><span class="status">PSX WORKSHOP</span></div>
+   <div class="icon">▧</div>
+   <h2>PSX Pre-Render Level Editor</h2>
+   <div class="desc">Der große Secret-Tales-Editor für PS1-Level, Szenen, 3D-Objekte, Texturen und Pre-Render-Arbeiten. Enthält die bereits integrierten Editor-Werkzeuge.</div>
+   <div class="launch">LEVEL EDITOR ÖFFNEN →</div>
+  </a>
+ </div>
+ <div class="note"><strong style="color:#cbd9c5">Tipp:</strong> Für den schnellen Gebäudebau zuerst die Low-Version verwenden. Dort werden die Fotos ohne KI direkt als Texturen auf die sechs Seiten eines einfachen 3D-Blocks gelegt. Die komplexeren Generatoren bleiben separat erhalten.</div>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-<script>
-(async()=>{
- const status=document.getElementById('status'),bar=document.getElementById('bar');
- const say=(s,p)=>{status.textContent=s;if(p!==undefined)bar.style.width=p+'%'};
- try{
-  if(!window.JSZip) throw new Error('ZIP-Bibliothek konnte nicht geladen werden. Bitte Internetverbindung prüfen.');
-  say('Lade Generator-Datei aus GitHub …',8);
-  const url='https://raw.githubusercontent.com/chris-storm-horror-festival/PRE-RENDER-LEVEL-GENERATOR/main/Secret_Tales_PSX_PreRender_Generator_Alpha_0_2.zip';
-  const response=await fetch(url,{cache:'no-store'});
-  if(!response.ok) throw new Error('GitHub-Datei nicht erreichbar ('+response.status+').');
-  const zip=await JSZip.loadAsync(await response.arrayBuffer());
-  const files={};
-  const entries=Object.values(zip.files).filter(f=>!f.dir);
-  let done=0;
-  for(const entry of entries){
-    const path=entry.name.split('/').slice(1).join('/');
-    if(!path) continue;
-    const bytes=await entry.async('uint8array');
-    const ext=path.split('.').pop().toLowerCase();
-    const mime=({mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg',webp:'image/webp',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',glb:'model/gltf-binary',gltf:'model/gltf+json',css:'text/css',js:'text/javascript',json:'application/json',svg:'image/svg+xml'})[ext]||'application/octet-stream';
-    files[path]=URL.createObjectURL(new Blob([bytes],{type:mime}));
-    done++;
-    say('Entpacke Generator-Dateien …',10+Math.round(done/entries.length*65));
-  }
-  const get=(p)=>files[p];
-  if(!get('index.html')||!get('app.js')||!get('styles.css')) throw new Error('Im ZIP fehlen Editor-Dateien (index.html / app.js / styles.css).');
-  say('Bereite Editor, Steuerung und Werkzeuge vor …',82);
-  let page=await zip.file(entries.find(f=>f.name.endsWith('/index.html')).name).async('string');
-  page=page.replaceAll('ALPHA 0.2','ALPHA 0.7').replaceAll('Alpha 0.2','Alpha 0.5.1');
-  page=page.replace(/href="styles\.css"/,'href="'+get('styles.css')+'"');
-  page=page.replace(/src="vendor\/jszip\.min\.js"/,'src="'+get('vendor/jszip.min.js')+'"');
-  page=page.replace(/src="app\.js"/,'src="'+get('app.js')+'"');
-  const appEntry=entries.find(f=>f.name.endsWith('/app.js'));
-  let app=await appEntry.async('string');
-  for(const [path,blobUrl] of Object.entries(files)){
-    if(path.startsWith('assets/')) app=app.split(path).join(blobUrl);
-  }
-
-  // Classic tank steering: reverse movement must not reverse the steering direction.
-  const oldTurn="const reverse=throttle<0?-1:1;\n    state.player.angle=(Number(state.player.angle)||0)+turn*reverse*turnRate*dt;";
-  if(!app.includes(oldTurn)) throw new Error('Tank-Steuerung konnte im Alpha-0.2-Code nicht gefunden werden.');
-  app=app.replace(oldTurn,"state.player.angle=(Number(state.player.angle)||0)+turn*turnRate*dt;");
-
-  // Give the original in-game shortcuts priority over the browser's own shortcut handling.
-  const oldKeydown="window.addEventListener('keydown',e=>{\n  if(!state.testMode)return;\n  const k=e.key.toLowerCase();";
-  if(!app.includes(oldKeydown)) throw new Error('Test-Steuerung konnte im Alpha-0.2-Code nicht gefunden werden.');
-  app=app.replace(oldKeydown,"window.addEventListener('keydown',e=>{\n  if(!state.testMode)return;\n  if(e.target?.closest?.('input,textarea,select,[contenteditable=\"true\"]'))return;\n  const k=(e.key||'').toLowerCase();");
-  const oldClose="  if(k==='escape')setTestMode(false);\n});\nwindow.addEventListener('keyup',e=>{";
-  if(!app.includes(oldClose)) throw new Error('Shortcut-Handler konnte nicht vorbereitet werden.');
-  app=app.replace(oldClose,"  if(k==='escape')setTestMode(false);\n},true);\nwindow.addEventListener('keyup',e=>{");
-
-  // Append tools in the same module scope as the existing editor state and rendering functions.
-  const patchResponse=await fetch(new URL('patches.js?v=0.4.2',location.href),{cache:'no-store'});
-  if(!patchResponse.ok) throw new Error('Editor-Werkzeuge konnten nicht geladen werden ('+patchResponse.status+').');
-  app+='\n;\n'+await patchResponse.text();
-  const modelToolsResponse=await fetch(new URL('editor-tools.js?v=0.6.1',location.href),{cache:'no-store'});
-  if(!modelToolsResponse.ok) throw new Error('3D-Einzelobjekt-Werkzeuge konnten nicht geladen werden ('+modelToolsResponse.status+').');
-  app+='\n;\n'+await modelToolsResponse.text();
-  const buildingLauncherResponse=await fetch(new URL('building-launcher.js?v=2.0',location.href),{cache:'no-store'});
-  if(!buildingLauncherResponse.ok) throw new Error('Gebäudegenerator-Schaltfläche konnte nicht geladen werden ('+buildingLauncherResponse.status+').');
-  app+='\n;\nwindow.__SECRET_TALES_AI_BUILDING_STUDIO_URL='+JSON.stringify("https://chris-storm-horror-festival.github.io/PRE-RENDER-LEVEL-GENERATOR/chatgpt-building-studio.html?v=2.1")+';\n'+await buildingLauncherResponse.text();
-
-  const appBlob=URL.createObjectURL(new Blob([app],{type:'text/javascript'}));
-  page=page.replace('src="'+get('app.js')+'"','src="'+appBlob+'"');
-  const frame=document.createElement('iframe');
-  frame.title='Secret Tales PSX Pre-Render Generator';
-  frame.tabIndex=0;
-  frame.style='position:fixed;inset:0;width:100%;height:100%;border:0;background:#101513';
-  frame.allow='autoplay; fullscreen';
-  frame.addEventListener('load',()=>{
-    frame.focus();
-    try{
-      frame.contentDocument.body.tabIndex=-1;
-      frame.contentWindow.focus();
-      frame.contentDocument.body.focus();
-    }catch(error){console.debug('Iframe focus:',error);}
-  });
-  document.body.innerHTML='';
-  document.body.style='margin:0;overflow:hidden';
-  document.body.appendChild(frame);
-  frame.srcdoc=page;
- }catch(error){say('Start fehlgeschlagen: '+error.message);console.error(error)}
-})();
-</script></body></html>
+<footer>SECRET TALES · CHRIS STORM · GENERATOR HUB</footer>
+</body>
+</html>
