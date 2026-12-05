@@ -168,7 +168,12 @@ async function api(path,body=null){
  const accessCode=$('accessCode').value||localStorage.getItem('secretTalesStudioAccessCode')||'';
  const headers={'X-Studio-Access-Code':accessCode};
  const options=body===null?{method:'GET',headers}:{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body)};
- const response=await fetch(base+path,options);
+ let response;
+ try{
+  response=await fetch(base+path,options);
+ }catch(networkError){
+  throw new Error('Der Railway-Server konnte nicht erreicht werden. Die Adresse wurde aktualisiert; lade die Seite einmal mit Cmd+Shift+R neu. Browser-Meldung: '+(networkError?.message||'Netzwerk/CORS-Fehler'));
+ }
  let data={};
  try{data=await response.json()}catch{}
  if(!response.ok)throw new Error(data.error||data.message||('Proxy-Fehler '+response.status));
@@ -242,16 +247,17 @@ $('dropZone').addEventListener('drop',e=>{
 $('polyCount').addEventListener('input',e=>{$('polyOut').textContent=Number(e.target.value).toLocaleString('de-DE')});
 
 const RAILWAY_PROXY_URL='https://secret-tales-ai.up.railway.app';
-$('apiUrl').value=localStorage.getItem('secretTalesOpenAIProxyUrl')||localStorage.getItem('secretTalesMeshyProxyUrl')||RAILWAY_PROXY_URL;
+// Always replace cached Meshy/old Railway URLs after the backend migration.
+$('apiUrl').value=RAILWAY_PROXY_URL;
+localStorage.setItem('secretTalesOpenAIProxyUrl',RAILWAY_PROXY_URL);
+localStorage.removeItem('secretTalesMeshyProxyUrl');
 const savedAccess=localStorage.getItem('secretTalesStudioAccessCode')||localStorage.getItem('secretTalesMeshyAccessCode');
 if(savedAccess){
  $('accessCode').value=savedAccess;
  localStorage.setItem('secretTalesStudioAccessCode',savedAccess);
  localStorage.removeItem('secretTalesMeshyAccessCode');
 }
-localStorage.setItem('secretTalesOpenAIProxyUrl',$('apiUrl').value);
-localStorage.removeItem('secretTalesMeshyProxyUrl');
-$('apiStatus').textContent='Railway-Proxy ist vorbelegt. Studio-Zugangscode eintragen und Verbindung testen.';
+$('apiStatus').textContent='Neue Railway-Adresse automatisch gesetzt. Studio-Zugangscode eintragen und Verbindung testen.';
 $('saveApiBtn').addEventListener('click',()=>{
  const value=$('apiUrl').value.trim().replace(/\/+$/,'');
  if(value&&!/^https:\/\//i.test(value)){$('apiStatus').textContent='Bitte eine gültige HTTPS-URL eintragen.';return}
