@@ -124,6 +124,12 @@ input[type=range]{width:100%;accent-color:var(--green)}
      <div class="hint" id="qualityHint" style="margin-top:6px">Mittel: ausgewogene Detailstufe für aktuelle Geräte.</div>
     </div>
     <div class="controls">
+     <div class="field"><label for="textureResolution">TEXTUR-AUFLÖSUNG</label><output id="textureSummary">528 × 528</output></div>
+     <select id="textureResolution" style="width:100%;min-height:42px;background:#172019;color:#e7eee8;border:1px solid #53634f;border-radius:6px;padding:8px;font:700 11px system-ui">
+      <option value="64">64 × 64</option><option value="128">128 × 128</option><option value="192">192 × 192</option><option value="256">256 × 256</option><option value="528" selected>528 × 528</option>
+     </select>
+    </div>
+    <div class="controls">
      <div class="field"><label for="tolerance">Hintergrund-Toleranz für Formerkennung</label><output id="toleranceOut">48</output></div>
      <input id="tolerance" type="range" min="12" max="120" step="2" value="48">
      <div class="action-row"><button id="analyzeBtn" class="primary" disabled>✦ FORM ERKENNEN & 3D GENERIEREN</button></div>
@@ -173,6 +179,8 @@ const faceData=Object.fromEntries(faceNames.map(name=>[name,null]));
 let ANALYSIS=256;
 let GRID=96;
 let FACADE_SEGMENTS=160;
+let FACADE_RELIEF_DEPTH=.045;
+let TEXTURE_SIZE=528;
 let currentQuality='medium';
 let pickFace=null;
 let occupancy=null;
@@ -196,24 +204,24 @@ new ResizeObserver(resize).observe(renderer.domElement);resize();
 (function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)})();
 
 const QUALITY_PRESETS={
- superSlow:{label:'Super Slow',analysis:96,grid:24,segments:32,hint:'Sehr leicht und schnell – für ältere Smartphones und erste Tests.'},
- verySlow:{label:'Very Slow',analysis:128,grid:32,segments:48,hint:'Niedrige Rechenlast, grobe Vorschau.'},
- low:{label:'Low',analysis:160,grid:48,segments:64,hint:'Einfache Low-Poly-Geometrie mit geringer Last.'},
- medium:{label:'Mittel',analysis:256,grid:96,segments:160,hint:'Aktuelle Basisqualität – entspricht ungefähr dem bisherigen Stand.'},
- superMedium:{label:'Super Mittel',analysis:288,grid:104,segments:176,hint:'Mehr Kontur- und Fassadendetails bei moderater Mehrlast.'},
- high:{label:'High',analysis:320,grid:112,segments:192,hint:'Hohe Auflösung für leistungsfähige Geräte.'},
- veryHigh:{label:'Very High',analysis:352,grid:116,segments:208,hint:'Sehr feine Konturen und Oberflächen.'},
- ultraHigh:{label:'Ultra High',analysis:384,grid:120,segments:224,hint:'Sehr hohe Detailstufe; Verarbeitung kann länger dauern.'},
- extreme:{label:'Extrem',analysis:416,grid:124,segments:240,hint:'Extrem hohe Auflösung und hohe Speicherlast.'},
- superExtreme:{label:'Super Extrem',analysis:448,grid:128,segments:256,hint:'Maximale Rasterdichte für leistungsfähige Desktop-Geräte.'},
- max:{label:'Max',analysis:480,grid:128,segments:288,hint:'Maximale Modellauflösung dieses Generators.'},
- realistic:{label:'Realistisch',analysis:512,grid:128,segments:320,hint:'Maximale Konturabtastung plus sehr feines Fassaden-Relief.'},
- ultraRealistic:{label:'Ultra Realistisch',analysis:512,grid:128,segments:384,hint:'Höchste verfügbare Raster- und Reliefqualität; sehr hohe Last. Kein Ersatz für echte Photogrammetrie.'}
+ superSlow:{label:'Super Slow',analysis:96,grid:24,segments:32,relief:.012,flat:true,hint:'Gesamte Rekonstruktion: minimale Kontur-, Voxel- und Reliefdetails.'},
+ verySlow:{label:'Very Slow',analysis:128,grid:32,segments:48,relief:.018,flat:true,hint:'Sehr leichte Geometrie und dezentes Oberflächenrelief.'},
+ low:{label:'Low',analysis:160,grid:48,segments:64,relief:.025,flat:true,hint:'Einfache Low-Poly-Geometrie und reduzierte Oberflächendetails.'},
+ medium:{label:'Mittel',analysis:256,grid:96,segments:160,relief:.045,flat:true,hint:'Bisherige Basisqualität: 256er Kontur, 96³ Voxel, 160er Fassaden-Relief.'},
+ superMedium:{label:'Super Mittel',analysis:288,grid:104,segments:176,relief:.055,flat:false,hint:'Mehr Geometrie, weichere Flächen und stärkeres Relief.'},
+ high:{label:'High',analysis:320,grid:112,segments:192,relief:.065,flat:false,hint:'Hohe Kontur-, Volumen- und Oberflächenauflösung.'},
+ veryHigh:{label:'Very High',analysis:352,grid:116,segments:208,relief:.075,flat:false,hint:'Feinere Silhouette, mehr Voxel und detaillierteres Fassadenrelief.'},
+ ultraHigh:{label:'Ultra High',analysis:384,grid:120,segments:224,relief:.085,flat:false,hint:'Sehr hohe Geometrie- und Reliefqualität.'},
+ extreme:{label:'Extrem',analysis:416,grid:124,segments:240,relief:.095,flat:false,hint:'Extrem hohe Kontur- und Modellauflösung.'},
+ superExtreme:{label:'Super Extrem',analysis:448,grid:128,segments:256,relief:.105,flat:false,hint:'Sehr hohe Detaildichte und geglättete Flächennormalen.'},
+ max:{label:'Max',analysis:480,grid:128,segments:288,relief:.115,flat:false,hint:'Maximale Modellauflösung und starkes geometrisches Relief.'},
+ realistic:{label:'Realistisch',analysis:512,grid:128,segments:320,relief:.125,flat:false,hint:'Maximale Konturabtastung und fein verformte Fassadenoberfläche.'},
+ ultraRealistic:{label:'Ultra Realistisch',analysis:512,grid:128,segments:384,relief:.14,flat:false,hint:'Höchste Geometrie- und Reliefstufe; keine echte Photogrammetrie.'}
 };
 function applyQuality(key,notify=true){
  const preset=QUALITY_PRESETS[key]||QUALITY_PRESETS.medium;
  currentQuality=key;
- ANALYSIS=preset.analysis;GRID=preset.grid;FACADE_SEGMENTS=preset.segments;
+ ANALYSIS=preset.analysis;GRID=preset.grid;FACADE_SEGMENTS=preset.segments;FACADE_RELIEF_DEPTH=preset.relief;
  $('qualitySummary').textContent=preset.label+' · '+ANALYSIS+' px / '+GRID+'³ / '+FACADE_SEGMENTS+' Segmente';
  $('qualityHint').textContent=preset.hint;
  for(const name of faceNames)if(faceData[name]){detectMask(name);setFacePreview(name);}
@@ -246,14 +254,14 @@ async function makeSquareWebP(file){
  try{
   const width=img.width||img.naturalWidth,height=img.height||img.naturalHeight;
   if(!width||!height)throw new Error('Das ausgewählte Bild hat keine gültige Bildgröße.');
-  const canvas=document.createElement('canvas');canvas.width=528;canvas.height=528;
+  const canvas=document.createElement('canvas');canvas.width=TEXTURE_SIZE;canvas.height=TEXTURE_SIZE;
   const ctx=canvas.getContext('2d',{alpha:false});
   if(!ctx)throw new Error('Der Browser konnte die Bildverarbeitung nicht starten.');
-  ctx.fillStyle='#252d27';ctx.fillRect(0,0,528,528);
+  ctx.fillStyle='#252d27';ctx.fillRect(0,0,TEXTURE_SIZE,TEXTURE_SIZE);
   const scale=Math.min(496/width,496/height);
   const w=width*scale,h=height*scale;
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
-  ctx.drawImage(img,(528-w)/2,(528-h)/2,w,h);
+  ctx.drawImage(img,(TEXTURE_SIZE-w)/2,(TEXTURE_SIZE-h)/2,w,h);
 
   // iOS Safari may decode WebP but return PNG/JPEG when asked to encode WebP.
   // Never reject the upload for that reason: keep a broadly supported JPEG fallback.
@@ -269,14 +277,14 @@ async function makeSquareWebP(file){
    squareImage.onerror=()=>reject(new Error('Die vorbereitete 528 × 528 Textur konnte nicht gelesen werden.'));
    squareImage.src=result;
   });
-  return {dataUrl:result,image:squareImage,width:528,height:528,format,extension};
+  return {dataUrl:result,image:squareImage,width:TEXTURE_SIZE,height:TEXTURE_SIZE,format,extension};
  }finally{if(typeof img.close==='function')img.close();}
 }
 function setFacePreview(name){
  const data=faceData[name],preview=$('preview-'+name),empty=$('empty-'+name),state=$('state-'+name),overlay=$('mask-preview-'+name);
  if(data){
   preview.src=data.dataUrl;preview.style.display='block';empty.style.display='none';
-  state.textContent=(data.maskValid?'Silhouette erkannt':'Form nicht sicher erkannt')+' · 528 × 528 '+(data.format==='image/webp'?'WebP':'JPG');
+  state.textContent=(data.maskValid?'Silhouette erkannt':'Form nicht sicher erkannt')+' · '+TEXTURE_SIZE+' × '+TEXTURE_SIZE+' '+(data.format==='image/webp'?'WebP':'JPG');
   if(data.maskValid&&data.mask){
    overlay.width=ANALYSIS;overlay.height=ANALYSIS;
    const ctx=overlay.getContext('2d');
@@ -299,10 +307,10 @@ async function mirrorFaceTo(sourceName,targetName){
  const source=faceData[sourceName];
  if(!source){say('Bitte zuerst die Ansicht '+sourceName.toUpperCase()+' hochladen.','warn');return;}
  try{
-  const canvas=document.createElement('canvas');canvas.width=528;canvas.height=528;
+  const canvas=document.createElement('canvas');canvas.width=TEXTURE_SIZE;canvas.height=TEXTURE_SIZE;
   const ctx=canvas.getContext('2d');
   if(!ctx)throw new Error('Bildbearbeitung ist in diesem Browser nicht verfügbar.');
-  ctx.translate(528,0);ctx.scale(-1,1);ctx.drawImage(source.image,0,0,528,528);
+  ctx.translate(TEXTURE_SIZE,0);ctx.scale(-1,1);ctx.drawImage(source.image,0,0,TEXTURE_SIZE,TEXTURE_SIZE);
   let format=source.format||'image/jpeg',extension=source.extension||'jpg';
   let dataUrl=canvas.toDataURL(format,.92);
   if(!dataUrl.startsWith('data:'+format)){
@@ -337,7 +345,7 @@ async function loadFace(name,file){
  say(name.toUpperCase()+': Foto wird geladen und verarbeitet …','warn');
  try{
   const data=await makeSquareWebP(file);
-  data.fileName=file.name.replace(/\.[^.]+$/,'')+'-528x528.'+data.extension;
+  data.fileName=file.name.replace(/\.[^.]+$/,'')+'-'+TEXTURE_SIZE+'x'+TEXTURE_SIZE+'.'+data.extension;
   data.manualBackground=null;data.mask=null;data.maskValid=false;data.ratio=0;
   faceData[name]=data;
   detectMask(name);
@@ -443,15 +451,15 @@ for(const name of faceNames){
  $('previewBox-'+name).addEventListener('click',event=>{
   if(pickFace!==name||!faceData[name])return;
   const rect=event.currentTarget.getBoundingClientRect();
-  const imageScale=Math.min(rect.width/528,rect.height/528);
-  const drawnWidth=528*imageScale,drawnHeight=528*imageScale;
+  const imageScale=Math.min(rect.width/TEXTURE_SIZE,rect.height/TEXTURE_SIZE);
+  const drawnWidth=TEXTURE_SIZE*imageScale,drawnHeight=TEXTURE_SIZE*imageScale;
   const offsetX=(rect.width-drawnWidth)/2,offsetY=(rect.height-drawnHeight)/2;
   const localX=event.clientX-rect.left-offsetX,localY=event.clientY-rect.top-offsetY;
   if(localX<0||localY<0||localX>drawnWidth||localY>drawnHeight)return;
-  const x=Math.max(0,Math.min(527,Math.floor(localX/drawnWidth*528)));
-  const y=Math.max(0,Math.min(527,Math.floor(localY/drawnHeight*528)));
-  const canvas=document.createElement('canvas');canvas.width=528;canvas.height=528;
-  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(faceData[name].image,0,0);
+  const x=Math.max(0,Math.min(TEXTURE_SIZE-1,Math.floor(localX/drawnWidth*TEXTURE_SIZE)));
+  const y=Math.max(0,Math.min(TEXTURE_SIZE-1,Math.floor(localY/drawnHeight*TEXTURE_SIZE)));
+  const canvas=document.createElement('canvas');canvas.width=TEXTURE_SIZE;canvas.height=TEXTURE_SIZE;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(faceData[name].image,0,0,TEXTURE_SIZE,TEXTURE_SIZE);
   const p=ctx.getImageData(x,y,1,1).data;
   faceData[name].manualBackground={r:p[0],g:p[1],b:p[2]};
   pickFace=null;detectMask(name);setFacePreview(name);
@@ -508,11 +516,11 @@ function textureFor(name){
 function reliefTextureFor(name){
  const data=faceData[name];if(!data)return null;
  const canvas=document.createElement('canvas');
- canvas.width=528;canvas.height=528;
+ canvas.width=TEXTURE_SIZE;canvas.height=TEXTURE_SIZE;
  const ctx=canvas.getContext('2d',{willReadFrequently:true});
  if(!ctx)return null;
- ctx.drawImage(data.image,0,0,528,528);
- const frame=ctx.getImageData(0,0,528,528),pixels=frame.data;
+ ctx.drawImage(data.image,0,0,TEXTURE_SIZE,TEXTURE_SIZE);
+ const frame=ctx.getImageData(0,0,TEXTURE_SIZE,TEXTURE_SIZE),pixels=frame.data;
  for(let i=0;i<pixels.length;i+=4){
   const l=pixels[i]*.299+pixels[i+1]*.587+pixels[i+2]*.114;
   const h=Math.max(0,Math.min(255,128+(l-128)*.72));
@@ -559,23 +567,23 @@ function createFacadeReliefMesh(name,width,height,depth){
  const data=faceData[name];
  if(!data||!data.maskValid||!data.mask)return null;
  const bounds=data.maskBounds||{minX:0,minY:0,maxX:ANALYSIS-1,maxY:ANALYSIS-1};
- const sourceX=bounds.minX/(ANALYSIS-1)*528;
- const sourceY=bounds.minY/(ANALYSIS-1)*528;
- const sourceW=Math.max(1,(bounds.maxX-bounds.minX)/(ANALYSIS-1)*528);
- const sourceH=Math.max(1,(bounds.maxY-bounds.minY)/(ANALYSIS-1)*528);
- const canvas=document.createElement('canvas');canvas.width=528;canvas.height=528;
+ const sourceX=bounds.minX/(ANALYSIS-1)*TEXTURE_SIZE;
+ const sourceY=bounds.minY/(ANALYSIS-1)*TEXTURE_SIZE;
+ const sourceW=Math.max(1,(bounds.maxX-bounds.minX)/(ANALYSIS-1)*TEXTURE_SIZE);
+ const sourceH=Math.max(1,(bounds.maxY-bounds.minY)/(ANALYSIS-1)*TEXTURE_SIZE);
+ const canvas=document.createElement('canvas');canvas.width=TEXTURE_SIZE;canvas.height=TEXTURE_SIZE;
  const ctx=canvas.getContext('2d',{willReadFrequently:true});
  if(!ctx)return null;
  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
- ctx.drawImage(data.image,sourceX,sourceY,sourceW,sourceH,0,0,528,528);
- const pixels=ctx.getImageData(0,0,528,528);
+ ctx.drawImage(data.image,sourceX,sourceY,sourceW,sourceH,0,0,TEXTURE_SIZE,TEXTURE_SIZE);
+ const pixels=ctx.getImageData(0,0,TEXTURE_SIZE,TEXTURE_SIZE);
  // Crop and apply the detected silhouette as alpha so the facade has a clean
  // outline even where the voxel shell has stair-stepped edges.
- for(let y=0;y<528;y++)for(let x=0;x<528;x++){
-  const u=x/527,v=y/527;
+ for(let y=0;y<TEXTURE_SIZE;y++)for(let x=0;x<TEXTURE_SIZE;x++){
+  const u=x/(TEXTURE_SIZE-1),v=y/(TEXTURE_SIZE-1);
   const mx=Math.max(0,Math.min(ANALYSIS-1,Math.round(bounds.minX+u*(bounds.maxX-bounds.minX))));
   const my=Math.max(0,Math.min(ANALYSIS-1,Math.round(bounds.minY+v*(bounds.maxY-bounds.minY))));
-  pixels.data[(y*528+x)*4+3]=data.mask[my*ANALYSIS+mx]?255:0;
+  pixels.data[(y*TEXTURE_SIZE+x)*4+3]=data.mask[my*ANALYSIS+mx]?255:0;
  }
  ctx.putImageData(pixels,0,0);
  const map=new THREE.CanvasTexture(canvas);
@@ -592,15 +600,15 @@ function createFacadeReliefMesh(name,width,height,depth){
  const geometry=new THREE.PlaneGeometry(width,height,segments,segments);
  const position=geometry.getAttribute('position');
  const uv=geometry.getAttribute('uv');
- const imageData=ctx.getImageData(0,0,528,528).data;
+ const imageData=ctx.getImageData(0,0,TEXTURE_SIZE,TEXTURE_SIZE).data;
  for(let i=0;i<position.count;i++){
   const u=uv.getX(i),v=uv.getY(i);
-  const x=Math.max(0,Math.min(527,Math.round(u*527)));
-  const y=Math.max(0,Math.min(527,Math.round((1-v)*527)));
-  const p=(y*528+x)*4;
+  const x=Math.max(0,Math.min(527,Math.round(u*(TEXTURE_SIZE-1))));
+  const y=Math.max(0,Math.min(527,Math.round((1-v)*(TEXTURE_SIZE-1))));
+  const p=(y*TEXTURE_SIZE+x)*4;
   if(imageData[p+3]<8){position.setZ(i,0);continue;}
   const luminance=imageData[p]*.299+imageData[p+1]*.587+imageData[p+2]*.114;
-  const relief=((luminance-128)/127)*.075;
+  const relief=((luminance-128)/127)*FACADE_RELIEF_DEPTH;
   position.setZ(i,relief);
  }
  position.needsUpdate=true;
@@ -667,7 +675,7 @@ function createVoxelModel(){
    bumpScale:texture?0.035:0,
    roughness:1,
    metalness:0,
-   flatShading:true,
+   flatShading:QUALITY_PRESETS[currentQuality].flat,
    side:THREE.DoubleSide
   });
   const mesh=new THREE.Mesh(geometry,material);mesh.name='Building_'+direction.toUpperCase()+'_Textured_Faces';mesh.userData.face=direction;group.add(mesh);
@@ -730,12 +738,12 @@ $('webpZipBtn').addEventListener('click',async()=>{
  for(const name of faceNames)if(faceData[name]){
   const data=faceData[name],raw=data.dataUrl.split(',')[1];
   const extension=data.extension||((data.format||'').includes('webp')?'webp':'jpg');
-  zip.file(name+'-528x528.'+extension,raw,{base64:true});
+  zip.file(name+'-'+TEXTURE_SIZE+'x'+TEXTURE_SIZE+'.'+extension,raw,{base64:true});
   if(extension==='webp')webpCount++;else jpgCount++;
  }
  try{
   const blob=await zip.generateAsync({type:'blob'});const url=URL.createObjectURL(blob);const a=document.createElement('a');
-  a.href=url;a.download='secret-tales-building-textures-528x528.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);
+  a.href=url;a.download='secret-tales-building-textures-'+TEXTURE_SIZE+'x'+TEXTURE_SIZE+'.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);
   say('Texturen exportiert · '+webpCount+' WebP · '+jpgCount+' JPG (Fallback).','good');
  }catch(error){say('Textur-ZIP-Export fehlgeschlagen: '+error.message,'error');}
 });
@@ -754,17 +762,17 @@ $('glbBtn').addEventListener('click',()=>{
 $('jsonBtn').addEventListener('click',()=>{
  if(!occupancy)return;
  const payload={
-  generator:'Secret Tales Low Building Studio',version:4,quality:currentQuality,qualitySettings:{analysisResolution:ANALYSIS,voxelResolution:GRID,facadeSegments:FACADE_SEGMENTS},
+  generator:'Secret Tales Low Building Studio',version:4,quality:currentQuality,qualitySettings:{analysisResolution:ANALYSIS,voxelResolution:GRID,facadeSegments:FACADE_SEGMENTS,facadeReliefDepth:FACADE_RELIEF_DEPTH,flatShading:QUALITY_PRESETS[currentQuality].flat},
   dimensions:{width:Number($('width').value),height:Number($('height').value),depth:Number($('depth').value)},
   voxelResolution:{x:GRID,y:GRID,z:GRID},occupancy:Array.from(occupancy),
-  imageFormat:'mixed (WebP when available, otherwise JPEG)',textureSize:{width:528,height:528},
+  imageFormat:'mixed (WebP when available, otherwise JPEG)',textureSize:{width:TEXTURE_SIZE,height:TEXTURE_SIZE},
   faces:Object.fromEntries(faceNames.filter(n=>faceData[n]).map(n=>[n,{fileName:faceData[n].fileName,dataUrl:faceData[n].dataUrl,maskValid:faceData[n].maskValid,foregroundRatio:faceData[n].ratio}]))
  };
  const blob=new Blob([JSON.stringify(payload)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='secret-tales-lowpoly-building.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);
  $('exportStatus').textContent='JSON mit Formraster, Maßen und allen WebP-Texturen exportiert.';
 });
-countFaces();$('toleranceOut').textContent=$('tolerance').value;applyQuality('medium',false);
+countFaces();$('toleranceOut').textContent=$('tolerance').value;applyQuality('medium',false);applyTextureResolution('528',false);
 </script>
 </body>
 </html>
