@@ -64,7 +64,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
 </header>
 <main>
  <section class="intro">
-  <div><h1>Silhouetten erkennen → 3D-Form aufbauen</h1><p>Die Kontur wird in allen sechs Ansichten sichtbar markiert. Front, Rückseite, Seiten, Dach und Boden werden zu einem gemeinsamen 3D-Volumen kombiniert. Bei nur einem Frontfoto entsteht ein bewusst flaches Modell mit leichter Tiefe. Alle Fotos werden auf exakt 528 × 528 Pixel als WebP vereinheitlicht.</p></div>
+  <div><h1>Silhouetten erkennen → 3D-Form aufbauen</h1><p>Die Kontur wird in allen sechs Ansichten sichtbar markiert. Front, Rückseite, Seiten, Dach und Boden werden zu einem gemeinsamen 3D-Volumen kombiniert. Bei nur einem Frontfoto entsteht ein bewusst flaches Modell mit leichter Tiefe. Alle Fotos werden auf exakt 528 × 528 Pixel vereinheitlicht. Falls iOS kein WebP erzeugen kann, wird automatisch JPG verwendet.</p></div>
   <div class="pill">SILHOUETTEN-ERKENNUNG · 528 × 528 WEBP</div>
  </section>
  <div class="layout">
@@ -108,7 +108,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
      <div class="field"><label for="tolerance">Hintergrund-Toleranz für Formerkennung</label><output id="toleranceOut">48</output></div>
      <input id="tolerance" type="range" min="12" max="120" step="2" value="48">
      <div class="action-row"><button id="analyzeBtn" class="primary" disabled>✦ FORM ERKENNEN & 3D GENERIEREN</button></div>
-     <div class="action-row"><button id="webpZipBtn" disabled>↓ ALLE 528×528 WEBP-TEXTUREN</button><button id="resetBtn">ZURÜCKSETZEN</button></div>
+     <div class="action-row"><button id="webpZipBtn" disabled>↓ TEXTUREN ALS ZIP EXPORTIEREN</button><button id="resetBtn">ZURÜCKSETZEN</button></div>
      <div class="hint" style="margin-top:7px">Die grüne Kontur zeigt die erkannte Silhouette. Gültige Ansichten werden als Visual Hull zu einem 32 × 32 × 32 Low-Poly-Volumen kombiniert; die voreingestellte Tiefe bleibt bewusst dezent.</div>
     </div>
     <div id="status" class="status">Bereit. Für die Formerkennung wird mindestens eine Frontansicht benötigt.</div>
