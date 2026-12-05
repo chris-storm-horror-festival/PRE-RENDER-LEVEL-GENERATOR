@@ -38,7 +38,7 @@ h1{font-size:clamp(21px,3vw,30px);line-height:1.15;margin:0 0 5px}
 .face-preview span{color:#819187;font-size:9px;text-align:center;padding:8px}
 .face-actions{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px}
 .face-actions input{display:none}
-.face-actions label,.face-actions button{width:100%;min-width:0;min-height:34px;padding:7px 4px;font-size:8px}
+.face-actions label,.face-actions button{width:100%;min-width:0;min-height:34px;padding:7px 4px;font-size:8px}.face-actions button[id^=mirror]{grid-column:1/-1;border-color:#617b4e;color:#c5e3a5}
 .face-state{margin-top:5px;color:#91a18f;font-size:8px;min-height:12px}
 .controls{margin-top:11px;padding:10px;background:#111914;border:1px solid #35443a;border-radius:5px}
 .field{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#cbd5cc;font-size:10px;margin-bottom:4px}
@@ -76,7 +76,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
      <div class="face-card" data-face="front">
       <div class="face-top"><strong>FRONT</strong><small>Vorne · +Z</small></div>
       <div class="face-preview" id="previewBox-front"><img id="preview-front" alt="Fronttextur"><span id="empty-front">Frontfoto wählen</span><canvas id="mask-preview-front" aria-hidden="true"></canvas></div>
-      <div class="face-actions"><label class="upload-button" for="file-front">＋ FOTO WÄHLEN</label><input id="file-front" type="file" accept="image/*,.heic,.heif"><button data-pick="front">HINTERGRUND</button></div><div class="face-state" id="state-front">Noch kein Bild</div>
+      <div class="face-actions"><label class="upload-button" for="file-front">＋ FOTO WÄHLEN</label><input id="file-front" type="file" accept="image/*,.heic,.heif"><button data-pick="front">HINTERGRUND</button><button type="button" id="mirrorFrontToBack">↔ FRONT → RÜCKSEITE SPIEGELN</button></div><div class="face-state" id="state-front">Noch kein Bild</div>
      </div>
      <div class="face-card" data-face="back">
       <div class="face-top"><strong>RÜCKSEITE</strong><small>Hinten · −Z</small></div>
@@ -86,7 +86,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
      <div class="face-card" data-face="left">
       <div class="face-top"><strong>LINKE SEITE</strong><small>Links · −X</small></div>
       <div class="face-preview" id="previewBox-left"><img id="preview-left" alt="Linke Seitentextur"><span id="empty-left">Linkes Foto wählen</span><canvas id="mask-preview-left" aria-hidden="true"></canvas></div>
-      <div class="face-actions"><label class="upload-button" for="file-left">＋ FOTO WÄHLEN</label><input id="file-left" type="file" accept="image/*"><button data-pick="left">HINTERGRUND</button></div><div class="face-state" id="state-left">Noch kein Bild</div>
+      <div class="face-actions"><label class="upload-button" for="file-left">＋ FOTO WÄHLEN</label><input id="file-left" type="file" accept="image/*"><button data-pick="left">HINTERGRUND</button><button type="button" id="mirrorLeftToRight">↔ LINKS → RECHTS SPIEGELN</button></div><div class="face-state" id="state-left">Noch kein Bild</div>
      </div>
      <div class="face-card" data-face="right">
       <div class="face-top"><strong>RECHTE SEITE</strong><small>Rechts · +X</small></div>
@@ -244,6 +244,43 @@ function setFacePreview(name){
   preview.removeAttribute('src');preview.style.display='none';overlay.style.display='none';empty.style.display='block';state.textContent='Noch kein Bild';
  }
 }
+async function mirrorFaceTo(sourceName,targetName){
+ const source=faceData[sourceName];
+ if(!source){say('Bitte zuerst die Ansicht '+sourceName.toUpperCase()+' hochladen.','warn');return;}
+ try{
+  const canvas=document.createElement('canvas');canvas.width=528;canvas.height=528;
+  const ctx=canvas.getContext('2d');
+  if(!ctx)throw new Error('Bildbearbeitung ist in diesem Browser nicht verfügbar.');
+  ctx.translate(528,0);ctx.scale(-1,1);ctx.drawImage(source.image,0,0,528,528);
+  let format=source.format||'image/jpeg',extension=source.extension||'jpg';
+  let dataUrl=canvas.toDataURL(format,.92);
+  if(!dataUrl.startsWith('data:'+format)){
+   format='image/jpeg';extension='jpg';dataUrl=canvas.toDataURL('image/jpeg',.92);
+  }
+  const image=new Image();
+  await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(new Error('Gespiegeltes Bild konnte nicht geladen werden.'));image.src=dataUrl;});
+  let mask=null,maskBounds=null;
+  if(source.mask){
+   mask=new Uint8Array(source.mask.length);
+   for(let y=0;y<ANALYSIS;y++)for(let x=0;x<ANALYSIS;x++)mask[y*ANALYSIS+x]=source.mask[y*ANALYSIS+(ANALYSIS-1-x)];
+   const b=source.maskBounds||{minX:0,minY:0,maxX:ANALYSIS-1,maxY:ANALYSIS-1};
+   maskBounds={minX:ANALYSIS-1-b.maxX,minY:b.minY,maxX:ANALYSIS-1-b.minX,maxY:b.maxY};
+  }
+  faceData[targetName]={
+   ...source,
+   dataUrl,image,format,extension,
+   fileName:(source.fileName||sourceName)+'-mirrored.'+extension,
+   mask,maskBounds,
+   manualBackground:source.manualBackground?{...source.manualBackground}:null
+  };
+  setFacePreview(targetName);countFaces();
+  generated=false;$('modelState').textContent='Ansicht gespiegelt – bitte 3D-Modell neu generieren';
+  $('glbBtn').disabled=true;$('jsonBtn').disabled=true;$('rebuildBtn').disabled=true;
+  say(sourceName.toUpperCase()+' wurde horizontal gespiegelt und als '+targetName.toUpperCase()+' übernommen. Du kannst die Rückseite jederzeit durch ein eigenes Foto ersetzen.','good');
+ }catch(error){console.error('Spiegeln fehlgeschlagen:',error);say('Spiegeln fehlgeschlagen: '+(error?.message||'Unbekannter Fehler'),'error');}
+}
+$('mirrorFrontToBack').addEventListener('click',()=>mirrorFaceTo('front','back'));
+$('mirrorLeftToRight').addEventListener('click',()=>mirrorFaceTo('left','right'));
 async function loadFace(name,file){
  if(!file)return;
  say(name.toUpperCase()+': Foto wird geladen und verarbeitet …','warn');
