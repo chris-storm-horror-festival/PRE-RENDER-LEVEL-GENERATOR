@@ -312,8 +312,13 @@ for(const name of faceNames){
  $('previewBox-'+name).addEventListener('click',event=>{
   if(pickFace!==name||!faceData[name])return;
   const rect=event.currentTarget.getBoundingClientRect();
-  const x=Math.max(0,Math.min(527,Math.floor((event.clientX-rect.left)/rect.width*528)));
-  const y=Math.max(0,Math.min(527,Math.floor((event.clientY-rect.top)/rect.height*528)));
+  const imageScale=Math.min(rect.width/528,rect.height/528);
+  const drawnWidth=528*imageScale,drawnHeight=528*imageScale;
+  const offsetX=(rect.width-drawnWidth)/2,offsetY=(rect.height-drawnHeight)/2;
+  const localX=event.clientX-rect.left-offsetX,localY=event.clientY-rect.top-offsetY;
+  if(localX<0||localY<0||localX>drawnWidth||localY>drawnHeight)return;
+  const x=Math.max(0,Math.min(527,Math.floor(localX/drawnWidth*528)));
+  const y=Math.max(0,Math.min(527,Math.floor(localY/drawnHeight*528)));
   const canvas=document.createElement('canvas');canvas.width=528;canvas.height=528;
   const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(faceData[name].image,0,0);
   const p=ctx.getImageData(x,y,1,1).data;
