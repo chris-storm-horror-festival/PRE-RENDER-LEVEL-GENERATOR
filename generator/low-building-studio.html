@@ -65,7 +65,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
 <main>
  <section class="intro">
   <div><h1>Silhouetten erkennen → 3D-Form aufbauen</h1><p>Die Kontur wird in allen sechs Ansichten sichtbar markiert. Front, Rückseite, Seiten, Dach und Boden werden zu einem gemeinsamen 3D-Volumen kombiniert. Bei nur einem Frontfoto entsteht ein bewusst flaches Modell mit leichter Tiefe. Alle Fotos werden auf exakt 528 × 528 Pixel vereinheitlicht. Falls iOS kein WebP erzeugen kann, wird automatisch JPG verwendet.</p></div>
-  <div class="pill">SILHOUETTEN-ERKENNUNG · 528 × 528 WEBP</div>
+  <div class="pill">DETAIL-REKONSTRUKTION · 64³ VOXEL · FASSADEN-RELIEF</div>
  </section>
  <div class="layout">
   <section class="panel">
@@ -109,7 +109,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
      <input id="tolerance" type="range" min="12" max="120" step="2" value="48">
      <div class="action-row"><button id="analyzeBtn" class="primary" disabled>✦ FORM ERKENNEN & 3D GENERIEREN</button></div>
      <div class="action-row"><button id="webpZipBtn" disabled>↓ TEXTUREN ALS ZIP EXPORTIEREN</button><button id="resetBtn">ZURÜCKSETZEN</button></div>
-     <div class="hint" style="margin-top:7px">Die grüne Kontur zeigt die erkannte Silhouette. Gültige Ansichten werden als Visual Hull zu einem 48 × 48 × 48 Low-Poly-Volumen kombiniert; die voreingestellte Tiefe bleibt bewusst dezent.</div>
+     <div class="hint" style="margin-top:7px">Die grüne Kontur zeigt die erkannte Silhouette. Gültige Ansichten werden als Visual Hull zu einem 64 × 64 × 64 Detail-Volumen kombiniert; die voreingestellte Tiefe bleibt bewusst dezent.</div>
     </div>
     <div id="status" class="status">Bereit. Für die Formerkennung wird mindestens eine Frontansicht benötigt.</div>
     <div class="stats">
@@ -122,7 +122,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
   <section class="panel">
    <div class="panel-head"><strong>02 · ERZEUGTES LOW-POLY-MODELL</strong><span id="modelState" class="hint">Noch nicht generiert</span></div>
    <canvas id="modelCanvas"></canvas>
-   <div class="viewer-foot"><span>Touch: drehen · zwei Finger: zoomen</span><span>PS1-Low-Poly · 6 Seiten</span></div>
+   <div class="viewer-foot"><span>Touch: drehen · zwei Finger: zoomen</span><span>PS1-Low-Poly · 64³ Detailraster · Fassaden-Relief</span></div>
    <div class="panel-body">
     <strong style="font-size:10px;letter-spacing:.8px">FORM & GRÖSSE</strong>
     <div class="stats" style="margin-top:8px">
@@ -137,7 +137,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
      <div class="action-row"><button id="rebuildBtn" disabled>FORM MIT NEUEN MASSEN BAUEN</button><button id="homeBtn">ANSICHT ZURÜCKSETZEN</button></div>
     </div>
     <div class="action-row"><button id="glbBtn" class="primary" disabled>↓ GLB EXPORTIEREN</button><button id="jsonBtn" disabled>JSON EXPORTIEREN</button></div>
-    <div id="exportStatus" class="hint" style="margin-top:8px">Der GLB enthält das erzeugte 3D-Volumen und die eingebetteten Ansichts-Texturen. Die separaten Texturen werden als WebP-Dateien exportiert.</div>
+    <div id="exportStatus" class="hint" style="margin-top:8px">Der GLB enthält das verfeinerte 3D-Volumen, Fassaden-Relief und die eingebetteten Ansichts-Texturen. Die separaten Texturen werden als WebP-Dateien exportiert.</div>
     <div class="note">Hinweis: Die Formerkennung nutzt den mit dem Bildrand verbundenen Hintergrund. Einfarbige oder ruhige Hintergründe liefern die besten Ergebnisse. Mehr Ansichten verbessern die Form, ersetzen aber keine echte Photogrammetrie.</div>
    </div>
   </section>
@@ -151,8 +151,8 @@ import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 const $=id=>document.getElementById(id);
 const faceNames=['front','back','left','right','top','bottom'];
 const faceData=Object.fromEntries(faceNames.map(name=>[name,null]));
-const ANALYSIS=128;
-const GRID=48;
+const ANALYSIS=192;
+const GRID=64;
 let pickFace=null;
 let occupancy=null;
 let voxelCount=0;
@@ -410,9 +410,35 @@ function textureFor(name){
  const data=faceData[name];if(!data)return null;
  const texture=new THREE.Texture(data.image);
  texture.colorSpace=THREE.SRGBColorSpace;
- texture.magFilter=THREE.NearestFilter;texture.minFilter=THREE.NearestFilter;
- texture.generateMipmaps=false;texture.needsUpdate=true;
+ texture.magFilter=THREE.LinearFilter;
+ texture.minFilter=THREE.LinearMipmapLinearFilter;
+ texture.generateMipmaps=true;
+ texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+ texture.needsUpdate=true;
  return texture;
+}
+function reliefTextureFor(name){
+ const data=faceData[name];if(!data)return null;
+ const canvas=document.createElement('canvas');
+ canvas.width=528;canvas.height=528;
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});
+ if(!ctx)return null;
+ ctx.drawImage(data.image,0,0,528,528);
+ const frame=ctx.getImageData(0,0,528,528),pixels=frame.data;
+ for(let i=0;i<pixels.length;i+=4){
+  const l=pixels[i]*.299+pixels[i+1]*.587+pixels[i+2]*.114;
+  const h=Math.max(0,Math.min(255,128+(l-128)*.72));
+  pixels[i]=pixels[i+1]=pixels[i+2]=h;
+  pixels[i+3]=255;
+ }
+ ctx.putImageData(frame,0,0);
+ const map=new THREE.CanvasTexture(canvas);
+ map.magFilter=THREE.LinearFilter;
+ map.minFilter=THREE.LinearMipmapLinearFilter;
+ map.generateMipmaps=true;
+ map.anisotropy=renderer.capabilities.getMaxAnisotropy();
+ map.needsUpdate=true;
+ return map;
 }
 function pointUV(direction,p){
  const px=p.x,pY=p.y,pz=p.z;
@@ -448,7 +474,7 @@ function createVoxelModel(){
    if(!o.isMesh)return;
    o.geometry.dispose();
    const mats=Array.isArray(o.material)?o.material:[o.material];
-   mats.forEach(m=>{if(m.map)m.map.dispose();m.dispose();});
+   mats.forEach(m=>{if(m.map)m.map.dispose();if(m.bumpMap)m.bumpMap.dispose();m.dispose();});
   });
  }
  const width=Number($('width').value),height=Number($('height').value),depth=Number($('depth').value);
@@ -476,7 +502,17 @@ function createVoxelModel(){
   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(b.uvs,2));
   geometry.setIndex(b.indices);geometry.computeVertexNormals();
   const texture=textureFor(direction);
-  const material=new THREE.MeshStandardMaterial({color:texture?0xffffff:colors[direction],map:texture,roughness:1,metalness:0,flatShading:true,side:THREE.DoubleSide});
+  const bumpMap=texture?reliefTextureFor(direction):null;
+  const material=new THREE.MeshStandardMaterial({
+   color:texture?0xffffff:colors[direction],
+   map:texture,
+   bumpMap,
+   bumpScale:texture?0.035:0,
+   roughness:1,
+   metalness:0,
+   flatShading:true,
+   side:THREE.DoubleSide
+  });
   const mesh=new THREE.Mesh(geometry,material);mesh.name='Building_'+direction.toUpperCase()+'_Textured_Faces';mesh.userData.face=direction;group.add(mesh);
   facePolygons+=b.indices.length/3;
  }
