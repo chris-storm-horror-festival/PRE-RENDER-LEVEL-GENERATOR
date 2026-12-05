@@ -203,6 +203,7 @@ const grid=new THREE.GridHelper(40,40,0x536257,0x2d3a31);grid.position.y=-.02;sc
 const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,2,0);
 let uploadedImage=null,imageName='building',imageWidth=0,imageHeight=0,analysisCanvasWidth=0,analysisCanvasHeight=0;
 let imagePixels=null,foregroundMask=null,contour=[],bounds=null,bgColor=null,manualBackground=false,pickBackground=false;
+let sourceHasAlpha=false;
 let generatedTexture=null,generatedTextureBlob=null,buildingMesh=null,buildingGroup=null,solidMode=false,analysisInfo=null;
 let currentMaterial=null,currentSideMaterial=null,openingCandidates=[];
 let aiPipelinePromise=null,aiSemanticViews={front:null,left:null,right:null,rear:null},aiBuildingMask=null;
@@ -255,16 +256,20 @@ function setLoadedImage(img,file){
   sourceCtx.clearRect(0,0,analysisCanvasWidth,analysisCanvasHeight);
   sourceCtx.drawImage(img,0,0,analysisCanvasWidth,analysisCanvasHeight);
   imagePixels=sourceCtx.getImageData(0,0,analysisCanvasWidth,analysisCanvasHeight);
+  // PNG cutouts already contain the exact foreground/background separation in their alpha channel.
+  // Detect it once and use it as authoritative data instead of running color-based background removal.
+  sourceHasAlpha=file.type==='image/png'&&imagePixels.data.some((value,index)=>index%4===3&&value<250);
   $('imageCanvas').width=analysisCanvasWidth;$('imageCanvas').height=analysisCanvasHeight;
   $('imageCanvas').classList.remove('hidden');$('emptyImage').classList.add('hidden');
   $('imageInfo').textContent=imageWidth+' × '+imageHeight+' px';
-  $('tolerance').disabled=false;$('autoBgBtn').disabled=false;$('pickBgBtn').disabled=false;
-  $('analyzeBtn').disabled=false;$('resetBgBtn').disabled=false;$('aiAnalyzeBtn').disabled=false;
+  $('tolerance').disabled=sourceHasAlpha;$('autoBgBtn').disabled=sourceHasAlpha;$('pickBgBtn').disabled=sourceHasAlpha;
+  $('analyzeBtn').disabled=false;$('resetBgBtn').disabled=sourceHasAlpha;$('aiAnalyzeBtn').disabled=false;
   aiSemanticViews.front=null;aiBuildingMask=null;
   $('generateBtn').disabled=true;$('exportBtn').disabled=true;$('webpBtn').disabled=true;
   foregroundMask=null;contour=[];bounds=null;bgColor=null;manualBackground=false;pickBackground=false;generatedTexture=null;generatedTextureBlob=null;solidMode=false;
   $('metricPoints').textContent='–';$('metricArea').textContent='–';
-  drawPreview();setStatus('analysisStatus','Foto geladen. Hintergrund automatisch erkennen oder eine Hintergrundfarbe direkt im Bild anklicken.','good');
+  drawPreview();
+  setStatus('analysisStatus',sourceHasAlpha?'Transparente PNG erkannt. Vorhandene Alpha-Kanäle werden direkt übernommen – inklusive Zaunlücken, Toröffnungen und einzelner Bildteile. Keine Hintergrundentfernung nötig.':'Foto geladen. Hintergrund automatisch erkennen oder eine Hintergrundfarbe direkt im Bild anklicken.','good');
   analyzeBuilding(false);
 }
 function quantizedBorderColor(data,w,h){
@@ -490,10 +495,24 @@ function calculateBounds(points){
 function updateBgFromBorder(){bgColor=getDominantBorderColor();manualBackground=false;}
 function analyzeBuilding(showMessage=true){
   if(!imagePixels)return;
-  if(!bgColor||!manualBackground)updateBgFromBorder();
-  const tolerance=Number($('tolerance').value)||48;
-  foregroundMask=aiBuildingMask||floodBackgroundMask(bgColor,tolerance);
-  const maskSource=aiBuildingMask?'KI-Gebäudemaske':'Hintergrundmaske';
+  let maskSource='Hintergrundmaske';
+  if(sourceHasAlpha&&!aiBuildingMask){
+    const data=imagePixels.data,n=analysisCanvasWidth*analysisCanvasHeight;
+    foregroundMask=new Uint8Array(n);let minX=analysisCanvasWidth,minY=analysisCanvasHeight,maxX=-1,maxY=-1;
+    for(let i=0;i<n;i++){
+      const alpha=data[i*4+3];
+      if(alpha>16){foregroundMask[i]=1;const x=i%analysisCanvasWidth,y=(i/analysisCanvasWidth)|0;minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);}
+    }
+    if(maxX<minX||maxY<minY){setStatus('analysisStatus','Die PNG enthält keine sichtbaren Pixel.','warn');$('generateBtn').disabled=true;return false;}
+    bounds={minX,maxX,minY,maxY};
+    contour=simplifyContour(traceContour(foregroundMask,analysisCanvasWidth,analysisCanvasHeight),Math.max(1.5,Math.min(5,Math.min(analysisCanvasWidth,analysisCanvasHeight)/260)));
+    maskSource='Originaler PNG-Alpha-Kanal (alle getrennten Bildteile und transparenten Öffnungen erhalten)';
+  }else{
+    if(!bgColor||!manualBackground)updateBgFromBorder();
+    const tolerance=Number($('tolerance').value)||48;
+    foregroundMask=aiBuildingMask||floodBackgroundMask(bgColor,tolerance);
+    maskSource=aiBuildingMask?'KI-Gebäudemaske':'Hintergrundmaske';
+  }
   let area=0;for(const v of foregroundMask)area+=v;
   const ratio=area/foregroundMask.length;
   if(ratio<.003||ratio>.94){
@@ -503,9 +522,13 @@ function analyzeBuilding(showMessage=true){
     $('metricPoints').textContent='–';$('metricArea').textContent=(ratio*100).toFixed(1)+'%';
     return false;
   }
-  const raw=traceContour(foregroundMask,analysisCanvasWidth,analysisCanvasHeight);
-  contour=simplifyContour(raw,Math.max(1.5,Math.min(5,Math.min(analysisCanvasWidth,analysisCanvasHeight)/260)));
-  bounds=contour.length>=3?calculateBounds(contour):null;
+  if(!sourceHasAlpha||aiBuildingMask){
+    const raw=traceContour(foregroundMask,analysisCanvasWidth,analysisCanvasHeight);
+    contour=simplifyContour(raw,Math.max(1.5,Math.min(5,Math.min(analysisCanvasWidth,analysisCanvasHeight)/260)));
+    bounds=contour.length>=3?calculateBounds(contour):null;
+  }else if(contour.length<3){
+    setStatus('analysisStatus','Die transparenten Bildteile konnten nicht als Kontur gelesen werden.','error');$('generateBtn').disabled=true;return false;
+  }
   if(!bounds||contour.length<3){
     setStatus('analysisStatus','Die Kontur konnte nicht geschlossen werden. Bitte Hintergrundfarbe manuell wählen.','error');
     $('generateBtn').disabled=true;return false;
@@ -519,7 +542,7 @@ function analyzeBuilding(showMessage=true){
   applySemanticFrontResults();
   const roofInfo=analyzeRoofProfile();
   const detailText=[roofInfo.label,openingCandidates.length+' Öffnungskandidaten'].join(' · ');
-  const backgroundText='Hintergrund erkannt: RGB '+Math.round(bgColor.r)+', '+Math.round(bgColor.g)+', '+Math.round(bgColor.b)+'. ';
+  const backgroundText=sourceHasAlpha&&!aiBuildingMask?'PNG-Transparenz direkt übernommen. ':'Hintergrund erkannt: RGB '+Math.round(bgColor.r)+', '+Math.round(bgColor.g)+', '+Math.round(bgColor.b)+'. ';
   setStatus('analysisStatus',backgroundText+maskSource+' · Silhouette gefunden: '+contour.length+' Konturpunkte. '+detailText+'.','good');
   $('geometryStatus').textContent='Analyse: '+detailText+'.';
   drawPreview();return true;
@@ -756,6 +779,22 @@ function addFacadeTexture(group,shape,layout,width,height,depth){
   mesh.position.z=depth+.025;mesh.renderOrder=5;mesh.name='Building_Front_Photo_Texture';
   mesh.userData.role='facadeTexture';group.add(mesh);return mesh;
 }
+function addAlphaFacadeTexture(group,width,height,depth,layout){
+  // A transparent PNG must not sit in front of a solid extruded wall: that would fill every fence gap.
+  // Use a single textured plane so transparent pixels remain real see-through openings in the 3D preview.
+  const geometry=new THREE.PlaneGeometry(width,height);
+  const uv=geometry.getAttribute('uv');
+  for(let i=0;i<uv.count;i++){
+    const u=uv.getX(i),v=uv.getY(i);
+    uv.setXY(i,(layout.offsetX+u*layout.drawW)/TEXTURE_SIZE,
+      1-(layout.offsetY+(1-v)*layout.drawH)/TEXTURE_SIZE);
+  }
+  uv.needsUpdate=true;
+  const texture=new THREE.CanvasTexture(textureCanvas);texture.colorSpace=THREE.SRGBColorSpace;texture.needsUpdate=true;
+  const material=new THREE.MeshBasicMaterial({map:texture,transparent:true,alphaTest:.01,side:THREE.DoubleSide,depthWrite:true});
+  const mesh=new THREE.Mesh(geometry,material);mesh.position.set(width/2,height/2,depth+.025);
+  mesh.name='Building_Transparent_PNG_Facade';mesh.userData.role='facadeTexture';mesh.renderOrder=5;group.add(mesh);return mesh;
+}
 function detectFacadeOpenings(){
   if(!foregroundMask||!imagePixels||!bounds)return[];
   const w=analysisCanvasWidth,h=analysisCanvasHeight,d=imagePixels.data;
@@ -906,18 +945,25 @@ function buildBuilding(){
     const height=width*(bounds.maxY-bounds.minY+1)/(bounds.maxX-bounds.minX+1);
     const depth=Math.max(.15,Number($('buildingDepth').value)||1.2);
     const shape=makeFacadeShape(width,height);
-    const shellGeometry=new THREE.ExtrudeGeometry(shape,{depth:depth,bevelEnabled:false,steps:1,curveSegments:1});
-    shellGeometry.computeVertexNormals();
-    const shellMaterial=new THREE.MeshStandardMaterial({color:0x858d87,roughness:.92,metalness:0,side:THREE.DoubleSide});
-    const shell=new THREE.Mesh(shellGeometry,shellMaterial);
-    shell.name='Building_Volume_Shell';shell.castShadow=true;shell.receiveShadow=true;shell.userData.role='structure';
-    const group=new THREE.Group();group.add(shell);group.name='LowPoly_Building_'+imageName.replace(/[^a-z0-9_-]/gi,'_');
-    addFacadeTexture(group,shape,layout,width,height,depth);
-    addFoundation(group,width,depth);
-    const roofInfo=analyzeRoofProfile();
-    if($('addRoof').checked)addRoofDetails(group,width,height,depth,roofInfo);
-    const detectedFrames=$('detectOpenings').checked?addOpeningDetails(group,width,height,depth):[];
-    const sideMeshes=['left','right','rear'].map(slot=>addAuxiliaryViewPlane(group,slot,width,height,depth)).filter(Boolean);
+    const group=new THREE.Group();group.name='LowPoly_Building_'+imageName.replace(/[^a-z0-9_-]/gi,'_');
+    let shell=null;
+    const alphaCutout=sourceHasAlpha&&!aiBuildingMask;
+    if(alphaCutout){
+      // Do not create a solid wall behind the PNG: fence gaps, gate holes and cut-outs stay open.
+      shell=addAlphaFacadeTexture(group,width,height,depth,layout);
+    }else{
+      const shellGeometry=new THREE.ExtrudeGeometry(shape,{depth:depth,bevelEnabled:false,steps:1,curveSegments:1});
+      shellGeometry.computeVertexNormals();
+      const shellMaterial=new THREE.MeshStandardMaterial({color:0x858d87,roughness:.92,metalness:0,side:THREE.DoubleSide});
+      shell=new THREE.Mesh(shellGeometry,shellMaterial);
+      shell.name='Building_Volume_Shell';shell.castShadow=true;shell.receiveShadow=true;shell.userData.role='structure';group.add(shell);
+      addFacadeTexture(group,shape,layout,width,height,depth);
+      addFoundation(group,width,depth);
+    }
+    const roofInfo=alphaCutout?{type:'transparent-cutout',label:'PNG-Alpha-Geometrie · Öffnungen bleiben transparent',rise:0}:analyzeRoofProfile();
+    if(!alphaCutout&&$('addRoof').checked)addRoofDetails(group,width,height,depth,roofInfo);
+    const detectedFrames=!alphaCutout&&$('detectOpenings').checked?addOpeningDetails(group,width,height,depth):[];
+    const sideMeshes=alphaCutout?[]:['left','right','rear'].map(slot=>addAuxiliaryViewPlane(group,slot,width,height,depth)).filter(Boolean);
     disposeBuilding();buildingGroup=group;buildingMesh=shell;scene.add(group);
     solidMode=false;applyBuildingDisplayMode();
     const max=Math.max(width,height,depth,1);
@@ -928,7 +974,7 @@ function buildBuilding(){
     $('solidBtn').disabled=false;$('exportBtn').disabled=false;$('webpBtn').disabled=false;
     const meshNames=[];group.traverse(o=>{if(o.isMesh)meshNames.push(o.name||o.userData.role||'mesh');});
     setStatus('modelStatus','3D-Gebäude erstellt: '+meshNames.length+' Meshes · '+width.toFixed(2)+' × '+height.toFixed(2)+' × '+depth.toFixed(2)+' m. Front, Volumen, Sockel, Dach und '+sideMeshes.length+' zusätzliche Ansichten.','good');
-    $('geometryStatus').textContent='Geometrie: '+roofInfo.label+' · '+detectedFrames.length+' Öffnungen · '+sideMeshes.length+' Seiten-/Rücktexturen. Keine künstlichen Treppen oder Vordächer.';
+    $('geometryStatus').textContent='Geometrie: '+roofInfo.label+' · '+(alphaCutout?'Alpha-Lücken und Einzelteile direkt aus PNG':' '+detectedFrames.length+' Öffnungen')+' · '+sideMeshes.length+' Seiten-/Rücktexturen.';
     analysisInfo={
       widthMeters:width,heightMeters:height,depthMeters:depth,
       geometryType:'extruded silhouette volume with front/side/rear photo textures, foundation and roof details',
@@ -937,7 +983,7 @@ function buildBuilding(){
       aiModel:AI_MODEL_ID,aiSemanticFront:aiSemanticViews.front?.features?.map(f=>({label:f.label,confidence:f.confidence,bounds:f.bounds}))||[],
       meshParts:meshNames,contourPoints:contour.length,textureSize:'512x512',textureFormat:'webp',
       backgroundColor:bgColor,tolerance:Number($('tolerance').value),
-      method:'Border-connected background segmentation, largest component, contour tracing and shallow full-volume extrusion with heuristic facade details.'
+      method:alphaCutout?'Original PNG alpha channel preserved; transparent cut-outs rendered on a non-solid facade plane.':'Border-connected background segmentation, largest component, contour tracing and shallow full-volume extrusion with heuristic facade details.'
     };
     renderer.render(scene,camera);
   }catch(error){console.error(error);setStatus('modelStatus','3D-Generierung fehlgeschlagen: '+error.message,'error');}
