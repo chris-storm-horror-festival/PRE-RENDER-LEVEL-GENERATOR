@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101713">
-<title>Secret Tales · Low-Poly-Gebäudegenerator</title>
+<title>PSX 1 Assets Generator · Building Lab</title>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"}}
 </script>
@@ -60,11 +60,44 @@ input[type=range]{width:100%;accent-color:var(--green)}
 @media(max-width:900px){.workspace{grid-template-columns:1fr}.workflow{grid-template-columns:repeat(2,1fr)}#view3d{height:360px}.intro{align-items:start;flex-direction:column}}
 @media(max-width:520px){header{padding:0 11px}.brand strong{font-size:10px}.header-actions button{padding:8px;font-size:8px}main{padding:11px}.workflow{gap:5px}.step{padding:8px;font-size:9px}#view3d{height:300px}.metrics{grid-template-columns:repeat(3,1fr)}}
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style id="psx-assets-shared-theme">
+:root{color-scheme:dark;--bg:#030408;--panel:#0b1020;--line:#35496b;--muted:#a5b2ca;--text:#f2f5ff;--green:#f3d34a}
+html,body{background:#030408;color:var(--text);font-family:'VT323',monospace;font-size:20px;line-height:1.2}
+body{background-image:linear-gradient(rgba(40,70,110,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(40,70,110,.045) 1px,transparent 1px),radial-gradient(ellipse at 50% -10%,#1a2a4b 0%,#080d19 42%,#020306 78%);background-size:8px 8px,8px 8px,100% 100%}
+header{height:auto;min-height:62px;padding:10px 18px;background:rgba(3,4,8,.97);border-bottom:4px solid transparent;border-image:linear-gradient(90deg,#ed3348 0 25%,#f3d34a 25% 50%,#45bd72 50% 75%,#3987e8 75%) 1;box-shadow:0 7px 25px #000;backdrop-filter:blur(8px)}
+.brand .logo{width:36px;height:36px;border-radius:2px;background:#f3d34a;color:#10131a;box-shadow:3px 3px 0 #000;font:9px 'Press Start 2P',monospace}
+.brand small{color:#92a6c8;font:6px/1.8 'Press Start 2P',monospace;letter-spacing:.3px}
+.brand strong{font:8px/1.8 'Press Start 2P',monospace;color:#fff;letter-spacing:-.3px}
+main{max-width:1480px}
+h1,h2,h3,.panel-head strong,.step,.viewer-label,.building-progress-head{font-family:'Press Start 2P',monospace;text-transform:uppercase;letter-spacing:-.5px}
+h1{font-size:clamp(12px,2.1vw,17px);line-height:1.8;color:#fff}
+h2{font-size:9px;line-height:1.9;color:#f3d34a}
+p,.muted,label,.note,.stat,.footer,.pill,.hint,.desc,.export-note{font-family:'VT323',monospace;font-size:18px;line-height:1.2}
+.intro p,.muted,.hint{color:#aebbd2}
+.version,.tag{background:#192947;border:1px solid #405b83;border-radius:2px;color:#f3d34a;font:7px/1.7 'Press Start 2P',monospace}
+.panel,.step,.drop,.canvas-wrap,.side-views,.side-view-slot,.field,.status,.metric,.note,.building-beta,.building-progress,.road-filter-panel,.stat{background:linear-gradient(145deg,#101a2d,#070b14 72%);border:1px solid #3c5278;border-radius:2px;box-shadow:3px 3px 0 #000}
+.panel-head{border-color:#34496d}
+button,.file-button,.file,.home-link{background:#17243d;color:#eef3ff;border:1px solid #526b94;border-radius:2px;font:7px/1.8 'Press Start 2P',monospace;text-transform:uppercase;box-shadow:3px 3px 0 #000;padding:10px}
+button.primary{background:#f3d34a;border-color:#ffe98b;color:#111}
+button:hover,.file-button:hover,.file:hover,.home-link:hover{border-color:#f3d34a;background:#253d66}
+button.primary:hover{background:#ffe47a}
+input,select,textarea{background:#050914;color:#f2f5ff;border:1px solid #425a80;border-radius:2px;font:18px 'VT323',monospace}
+input[type=range]{accent-color:#f3d34a}
+.field output{color:#f3d34a}
+#view3d,.canvas-wrap{background:#050914}
+.status.good{border-color:#45bd72;color:#c5f2d5}
+.status.warn{border-color:#f3d34a;color:#ffe7a0}
+.status.error{border-color:#ed3348;color:#ffc0c5}
+@media(max-width:600px){header{padding:9px 10px}.brand strong{font-size:7px}.brand small{font-size:5px}main{padding:9px 8px 26px}button,.file-button,.file,.home-link{font-size:6px;padding:8px 5px}}
+</style>
 </head>
 <body>
 <header>
-  <div class="brand"><div class="logo">ST</div><div><small>SECRET TALES · DEVELOPMENT TOOL</small><strong>LOW-POLY BUILDING GENERATOR</strong></div></div>
-  <div class="header-actions"><a href="./" class="small-btn">← ZURÜCK ZUM EDITOR</a><span class="version">ALPHA 0.4</span></div>
+  <div class="brand"><div class="logo">PSX</div><div><small>PSX 1 ASSETS · BY KRISTIJAN.S</small><strong>BUILDING LAB</strong></div></div>
+  <div class="header-actions"><a href="./" class="small-btn">← ASSETS HUB</a><span class="version">V2 · MULTI-VIEW</span></div>
 </header>
 <main>
   <section class="intro">
