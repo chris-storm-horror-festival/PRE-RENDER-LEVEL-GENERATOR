@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#050609">
 <title>PSX 1 Assets Generator (by Kristijan.s)</title>
+<link rel="icon" type="image/png" href="./assets/psx-1-assets-generator-logo.png">
+<link rel="apple-touch-icon" href="./assets/psx-1-assets-generator-logo.png">
+<meta name="description" content="PSX 1 Assets Generator by Kristijan.s — Building, Road and Pre-Render tools.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
@@ -15,7 +18,7 @@ html{background:var(--bg);scroll-behavior:smooth}
 body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -10%,#1a2a4b 0%,#080d19 42%,#020306 78%);color:var(--txt);font:20px/1.2 'VT323',monospace}
 header{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 20px;background:rgba(3,4,8,.97);border-bottom:4px solid transparent;border-image:linear-gradient(90deg,var(--red) 0 25%,var(--yellow) 25% 50%,var(--green) 50% 75%,var(--blue) 75%) 1;box-shadow:0 7px 25px #000}
 .brand{display:flex;align-items:center;gap:13px;min-width:0}
-.brand-mark{width:38px;height:38px;display:grid;place-items:center;flex:none;background:var(--yellow);color:#10131a;border:2px solid #fff0a8;box-shadow:3px 3px 0 #000;font:11px 'Press Start 2P',monospace}
+.brand-mark{width:48px;height:42px;display:grid;place-items:center;flex:none;background:#070b14;border:1px solid #536b94;box-shadow:3px 3px 0 #000;overflow:hidden;padding:2px}
 .brand small{display:block;color:#a6badf;font:7px/1.8 'Press Start 2P',monospace;letter-spacing:.5px}
 .brand strong{display:block;color:#fff;font:9px/1.9 'Press Start 2P',monospace;white-space:normal}
 .header-tag{color:var(--yellow);font:7px/1.7 'Press Start 2P',monospace;border:1px solid #526b94;padding:8px 10px;white-space:nowrap}
@@ -66,11 +69,35 @@ button:hover{border-color:var(--yellow)}
  main{padding:22px 10px 30px}.grid{grid-template-columns:1fr;gap:10px}.card{min-height:175px;padding:15px}.card h2{font-size:9px}.section-head{align-items:flex-start;flex-direction:column;margin-top:25px}.section-head strong{font-size:8px}
  h1{font-size:14px}.lead{font-size:20px}.dialog-mark{letter-spacing:-4px}.dialog-actions{grid-template-columns:1fr}.continue{grid-column:auto}
 }
+
+.brand-mark{width:48px;height:42px;display:grid;place-items:center;flex:none;background:#070b14;border:1px solid #536b94;box-shadow:3px 3px 0 #000;overflow:hidden;padding:2px}
+.brand-mark img{width:100%;height:100%;object-fit:contain}
+.site-footer{display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 18px 34px;text-align:center;color:#8394b2;font:7px/2 'Press Start 2P',monospace}
+.site-footer img{display:block;width:min(420px,88vw);height:auto;max-height:300px;object-fit:contain;filter:drop-shadow(0 8px 18px #000b)}
+.site-footer p{margin:0;color:#8394b2;font:7px/2 'Press Start 2P',monospace}
+.boot-screen{position:fixed;inset:0;z-index:3000;display:grid;place-items:center;overflow:hidden;background:#020307;color:#f2f5ff;opacity:1;visibility:visible;transition:opacity .55s ease,visibility .55s ease}
+.boot-screen.is-done{opacity:0;visibility:hidden;pointer-events:none}
+.boot-scanlines{position:absolute;inset:0;pointer-events:none;opacity:.16;background:repeating-linear-gradient(to bottom,transparent 0 2px,#7fa4d8 3px,transparent 4px);mix-blend-mode:screen;animation:bootScan 7s linear infinite}
+.boot-content{position:relative;width:min(640px,92vw);display:flex;flex-direction:column;align-items:center;padding:clamp(18px,5vw,36px);border:1px solid #263d62;background:radial-gradient(ellipse at 50% 25%,#101d35 0%,#060a13 58%,#020307 100%);box-shadow:0 0 0 5px #000,0 0 60px #123b7a44;text-align:center}
+.boot-top,.boot-bottom{width:100%;display:flex;justify-content:space-between;gap:10px;color:#8da7cf;font:7px/1.8 'Press Start 2P',monospace}
+.boot-top{padding-bottom:12px;border-bottom:1px solid #2d4265}
+.boot-logo{display:block;width:min(420px,82vw);max-height:34vh;object-fit:contain;margin:clamp(18px,4vh,30px) auto 16px;filter:drop-shadow(0 0 22px #1e58a077);animation:bootLogo 1.8s ease-in-out infinite alternate}
+.boot-system{font:8px/1.8 'Press Start 2P',monospace;color:#f3d34a;letter-spacing:1px;margin:2px 0 17px}
+.boot-status{min-height:23px;color:#d9e5ff;font:clamp(14px,2.4vw,18px)/1.2 'VT323',monospace;letter-spacing:1px}
+.boot-progress{width:100%;height:9px;margin:10px 0 9px;border:1px solid #526b94;background:#081020;box-shadow:inset 0 0 7px #000}
+.boot-progress-fill{height:100%;width:0;background:linear-gradient(90deg,#ed3348 0 25%,#f3d34a 25% 50%,#45bd72 50% 75%,#3987e8 75%);box-shadow:0 0 12px #3987e8;transition:width .12s linear}
+.boot-bottom{font-size:6px;color:#9eb0d0}
+.boot-cursor{margin-top:20px;color:#f3d34a;font:18px/1 'VT323',monospace;animation:bootBlink .65s steps(2,end) infinite}
+@keyframes bootBlink{50%{opacity:0}}
+@keyframes bootLogo{from{transform:scale(.985);filter:drop-shadow(0 0 10px #1e58a044)}to{transform:scale(1.015);filter:drop-shadow(0 0 25px #1e58a099)}}
+@keyframes bootScan{from{transform:translateY(-8px)}to{transform:translateY(8px)}}
+@media(max-width:680px){.brand-mark{width:42px;height:38px}.site-footer{padding-bottom:26px}.site-footer img{width:min(360px,92vw)}}
+@media(prefers-reduced-motion:reduce){.boot-scanlines,.boot-logo,.boot-cursor{animation:none}.boot-screen{transition:none}}
 </style>
 </head>
 <body>
 <header>
- <div class="brand"><div class="brand-mark">PSX</div><div><small>BY KRISTIJAN.S · DEVELOPMENT SUITE</small><strong>PSX 1 ASSETS GENERATOR</strong></div></div>
+ <div class="brand"><div class="brand-mark"><img src="./assets/psx-1-assets-generator-logo.png" alt="PSX 1 Assets Generator Logo"></div><div><small>BY KRISTIJAN.S · DEVELOPMENT SUITE</small><strong>PSX 1 ASSETS GENERATOR</strong></div></div>
  <span class="header-tag">V2 · BETA</span>
 </header>
 <main>
@@ -112,7 +139,20 @@ button:hover{border-color:var(--yellow)}
  </div>
  <div class="note"><strong>WORKFLOW-TIPP:</strong> Gebäude im Low Building Studio erstellen, Straßen und Gelände mit Road Generator V2 anlegen und die exportierten Assets anschließend im PSX Pre-Render Level Editor zusammensetzen.</div>
 </main>
-<footer>PSX 1 ASSETS GENERATOR · BY KRISTIJAN.S · V2 · 2026</footer>
+<footer class="site-footer"><img src="./assets/psx-1-assets-generator-logo.png" alt="PSX 1 Assets Generator by Kristijan.s – Version 2.2 Alpha Build"><p>PSX 1 ASSETS GENERATOR · BY KRISTIJAN.S · V2.2 ALPHA · 2026</p><p>INDEPENDENT FAN-MADE TOOL · NOT AFFILIATED WITH SONY</p></footer>
+
+<div class="boot-screen" id="bootScreen" role="status" aria-live="polite">
+ <div class="boot-scanlines"></div>
+ <div class="boot-content">
+  <div class="boot-top"><span>PSX SYSTEM BIOS</span><span>VER 2.2</span></div>
+  <img class="boot-logo" src="./assets/psx-1-assets-generator-logo.png" alt="PSX 1 Assets Generator">
+  <div class="boot-system">ASSET GENERATOR SYSTEM</div>
+  <div class="boot-status" id="bootStatus">POWER ON SELF TEST...</div>
+  <div class="boot-progress"><div class="boot-progress-fill" id="bootProgressFill"></div></div>
+  <div class="boot-bottom"><span id="bootPercent">00%</span><span>BY KRISTIJAN.S</span></div>
+  <div class="boot-cursor">_</div>
+ </div>
+</div>
 
 <div class="overlay" id="welcomeOverlay" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
  <div class="dialog">
@@ -145,10 +185,21 @@ button:hover{border-color:var(--yellow)}
  const overlay=document.getElementById('welcomeOverlay');
  const key='psx1-assets-generator-v2-welcome';
  const credits=document.getElementById('creditsPanel');
- if(!localStorage.getItem(key))overlay.classList.add('visible');
- document.getElementById('continueButton').addEventListener('click',()=>{
-  localStorage.setItem(key,'1');overlay.classList.remove('visible');
- });
+ const boot=document.getElementById('bootScreen');
+ const status=document.getElementById('bootStatus');
+ const fill=document.getElementById('bootProgressFill');
+ const percent=document.getElementById('bootPercent');
+ const steps=[[8,'POWER ON SELF TEST...'],[24,'CHECKING SYSTEM MEMORY...'],[43,'LOADING ASSET GENERATOR MODULES...'],[64,'INITIALIZING 3D WORKSPACE...'],[82,'MOUNTING BUILDING + ROAD TOOLS...'],[100,'SYSTEM READY. WELCOME BACK.']];
+ let index=0;
+ const showStep=()=>{
+  const [value,label]=steps[index];
+  status.textContent=label;fill.style.width=value+'%';percent.textContent=String(value).padStart(2,'0')+'%';
+  index++;
+  if(index<steps.length){setTimeout(showStep,380);}
+  else{setTimeout(()=>{boot.classList.add('is-done');setTimeout(()=>{boot.remove();if(!localStorage.getItem(key))overlay.classList.add('visible');},560);},430);}
+ };
+ setTimeout(showStep,180);
+ document.getElementById('continueButton').addEventListener('click',()=>{localStorage.setItem(key,'1');overlay.classList.remove('visible');});
  document.getElementById('creditsButton').addEventListener('click',()=>{
   credits.classList.toggle('visible');
   document.getElementById('creditsButton').textContent=credits.classList.contains('visible')?'CREDITS AUSBLENDEN':'CREDITS ANZEIGEN';
