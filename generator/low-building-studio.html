@@ -162,8 +162,8 @@ input[type=range]{width:100%;accent-color:var(--green)}
      <div class="action-row"><button id="rebuildBtn" disabled>FORM MIT NEUEN MASSEN BAUEN</button><button id="homeBtn">ANSICHT ZURÜCKSETZEN</button></div>
     </div>
     <div class="action-row"><button id="glbBtn" class="primary" disabled>↓ GLB EXPORTIEREN</button><button id="jsonBtn" disabled>JSON EXPORTIEREN</button></div>
-    <div id="exportStatus" class="hint" style="margin-top:8px">Der GLB enthält die extrudierte Außenkontur, Dach-/Seitenflächen und flache Fototexturen. Es werden keine Voxelwürfel exportiert.</div>
-    <div class="note">Hinweis: Die Frontansicht ist die einzige Geometriequelle. Alle übrigen Ansichten werden als Texturen auf die daraus abgeleiteten Flächen gelegt und erzeugen keine zweite Geometrie. Saubere, freigestellte Fotos verbessern die Projektion.</div>
+    <div id="exportStatus" class="hint" style="margin-top:8px">Der GLB enthält ein einziges trianguliertes Front-Master-Mesh. Rückseite, Seiten, Dach und Boden sind Material-/Texturgruppen auf derselben Geometrie; es werden keine separaten Ansichtsplatten oder Voxelwürfel erzeugt.</div>
+    <div class="note">Hinweis: Die Frontansicht ist die einzige Geometriequelle. Die übrigen Ansichten werden als Texturen auf Materialgruppen desselben triangulierten Meshes gelegt. Schräge Konturkanten werden als Dreiecksflächen extrudiert; Seitenbilder können fehlende Gegenseiten gespiegelt texturieren.</div>
    </div>
   </section>
  </div>
@@ -689,83 +689,124 @@ function createTexturedShapeMesh(info,name,position,rotation,mirrorU=false){
  if(rotation)mesh.rotation.set(rotation.x||0,rotation.y||0,rotation.z||0);
  return mesh;
 }
-function createContourShell(info,depth){
- const positions=[],indices=[],uvs=[];
- const points=info.world,n=points.length;
- // Shared front/back boundary vertices. Each wall/roof strip is split into
- // two triangles; no independent quad patches or voxel blocks are created.
- for(let i=0;i<n;i++){
-  const p=points[i];
-  positions.push(p[0],p[1],depth/2,p[0],p[1],-depth/2);
-  const x=(p[0]/info.planeWidth)+.5,y=p[1]/info.planeHeight;
-  uvs.push(x,y,x,y);
+function faceTexture(name,mirror=false){
+ const source=faceData[name]?name:(name==='left'&&faceData.right?'right':name==='right'&&faceData.left?'left':null);
+ if(!source)return null;
+ const texture=textureFor(source);
+ if(mirror||source!==name){
+  texture.wrapS=THREE.RepeatWrapping;
+  texture.repeat.x=-1;
+  texture.offset.x=1;
+  texture.needsUpdate=true;
  }
- const frontIndices=[],backIndices=[];
- for(let i=1;i<n-1;i++){
-  frontIndices.push(0,i,i+1);
-  backIndices.push(1,(i+1)*2+1,i*2+1);
+ return texture;
+}
+function textureUvForFace(name,nx,ny,mirror=false){
+ const data=faceData[name];
+ if(!data)return [nx,ny];
+ const bounds=data.maskBounds||{minX:0,minY:0,maxX:ANALYSIS-1,maxY:ANALYSIS-1};
+ const px=bounds.minX+Math.max(0,Math.min(1,nx))*(bounds.maxX-bounds.minX);
+ const py=bounds.maxY-Math.max(0,Math.min(1,ny))*(bounds.maxY-bounds.minY);
+ let u=px/(ANALYSIS-1),v=1-py/(ANALYSIS-1);
+ if(mirror)u=1-u;
+ return [u,v];
+}
+function createUnifiedBuildingMesh(frontInfo,width,height,depth){
+ const positions=[],uvs=[],indices=[],groups=[];
+ const materialIndex={front:0,back:1,left:2,right:3,roof:4,bottom:5,wall:6};
+ const addTriangle=(vertices,uv,mat)=>{
+  const base=positions.length/3,start=indices.length;
+  for(let i=0;i<3;i++){
+   positions.push(vertices[i][0],vertices[i][1],vertices[i][2]);
+   uvs.push(uv[i][0],uv[i][1]);
+   indices.push(base+i);
+  }
+  groups.push({start,count:3,materialIndex:materialIndex[mat]});
+ };
+ const addQuad=(v,u,mat)=>{
+  // Fixed diagonal with shared positions at every silhouette corner.
+  addTriangle([v[0],v[1],v[2]],[u[0],u[1],u[2]],mat);
+  addTriangle([v[0],v[2],v[3]],[u[0],u[2],u[3]],mat);
+ };
+ const shapeGeometry=new THREE.ShapeGeometry(frontInfo.shape);
+ const shapePositions=shapeGeometry.getAttribute('position');
+ const shapeIndex=shapeGeometry.index?shapeGeometry.index.array:Array.from({length:shapePositions.count},(_,i)=>i);
+ const backName=faceData.back?'back':'front';
+ for(let i=0;i<shapeIndex.length;i+=3){
+  const tri=[];
+  for(let k=0;k<3;k++){
+   const idx=shapeIndex[i+k],x=shapePositions.getX(idx),y=shapePositions.getY(idx);
+   tri.push([x,y,depth/2+.0005]);
+  }
+  const frontUv=tri.map(p=>textureUvForFace('front',p[0]/width+.5,p[1]/height));
+  addTriangle(tri,frontUv,'front');
+  const backTri=[tri[0],tri[2],tri[1]].map(p=>[p[0],p[1],-depth/2-.0005]);
+  const backUv=backTri.map(p=>textureUvForFace(backName,p[0]/width+.5,p[1]/height,backName==='front'));
+  addTriangle(backTri,backUv,'back');
  }
- const shellIndices=[];
- for(let i=0;i<n;i++){
-  const j=(i+1)%n,fi=i*2,bi=fi+1,fj=j*2,bj=fj+1;
-  // Consistent diagonal split gives stable triangles along sloped roof edges.
-  shellIndices.push(fi,fj,bj,fi,bj,bi);
+ shapeGeometry.dispose();
+
+ // Every side/roof/bottom strip is generated from the very same front
+ // contour. Other photographs only supply UV/material data; they never add
+ // their own silhouette or additional solid geometry.
+ const points=frontInfo.world;
+ const minX=Math.min(...points.map(p=>p[0])),maxX=Math.max(...points.map(p=>p[0]));
+ const edgeTolerance=Math.max(.025,width*.012);
+ for(let i=0;i<points.length;i++){
+  const p=points[i],q=points[(i+1)%points.length];
+  const dx=q[0]-p[0],dy=q[1]-p[1],midX=(p[0]+q[0])/2,midY=(p[1]+q[1])/2;
+  const vertical=Math.abs(dx)<=Math.max(.025,width*.008);
+  const atLeft=Math.abs(midX-minX)<=edgeTolerance;
+  const atRight=Math.abs(midX-maxX)<=edgeTolerance;
+  const isBottom=Math.max(p[1],q[1])<=Math.max(.04,height*.018);
+  const roofSlope=Math.abs(dy)>.045&&midY>height*.48;
+  let mat='wall';
+  if(vertical&&atLeft)mat='left';
+  else if(vertical&&atRight)mat='right';
+  else if(isBottom)mat='bottom';
+  else if(roofSlope)mat='roof';
+
+  const frontZ=depth/2,backZ=-depth/2;
+  const v=[
+   [p[0],p[1],frontZ],[q[0],q[1],frontZ],
+   [q[0],q[1],backZ],[p[0],p[1],backZ]
+  ];
+  let uv;
+  if(mat==='left'||mat==='right'){
+   const face=mat,mirror=mat==='right'&&!faceData.right&&!!faceData.left;
+   uv=[
+    textureUvForFace(face,1,p[1]/height,mirror),
+    textureUvForFace(face,1,q[1]/height,mirror),
+    textureUvForFace(face,0,q[1]/height,mirror),
+    textureUvForFace(face,0,p[1]/height,mirror)
+   ];
+  }else if(mat==='roof'||mat==='bottom'){
+   const face=mat==='roof'?'top':'bottom';
+   uv=v.map(pt=>textureUvForFace(face,pt[0]/width+.5,(pt[2]+depth/2)/depth));
+  }else{
+   uv=v.map(pt=>[(pt[0]/width)+.5,pt[1]/height]);
+  }
+  addQuad(v,uv,mat);
  }
  const geometry=new THREE.BufferGeometry();
  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
- geometry.setIndex(shellIndices);
+ geometry.setIndex(indices);
+ for(const group of groups)geometry.addGroup(group.start,group.count,group.materialIndex);
  geometry.computeVertexNormals();
- const wallMaterial=new THREE.MeshStandardMaterial({color:0x9b9b8e,roughness:1,metalness:0,flatShading:QUALITY_PRESETS[currentQuality].flat,side:THREE.DoubleSide});
- const roofMaterial=new THREE.MeshStandardMaterial({color:0x343b3c,roughness:1,metalness:0,flatShading:QUALITY_PRESETS[currentQuality].flat,side:THREE.DoubleSide});
- const mesh=new THREE.Mesh(geometry,[wallMaterial,roofMaterial]);
- // Split triangle groups by edge direction, retaining the exact same
- // front-derived outline. The geometry is shared; later textures only skin it.
- let offset=0;
- for(let i=0;i<n;i++){
-  const p=points[i],q=points[(i+1)%n],dy=Math.abs(q[1]-p[1]),dx=Math.abs(q[0]-p[0]);
-  const isRoof=(dy>dx*.12&&Math.max(p[1],q[1])>info.planeHeight*.55);
-  geometry.addGroup(offset,6,isRoof?1:0);offset+=6;
- }
- mesh.name='Building_Triangulated_FrontDerived_Shell';
- mesh.userData.frontTriangleIndices=frontIndices;
- mesh.userData.backTriangleIndices=backIndices;
- return mesh;
-}
-function createPlaneTextureMesh(name,width,height,position,rotation,options={}){
- if(!faceData[name])return null;
- const geometry=new THREE.BufferGeometry();
- const w=width/2,h=height/2;
- const positions=[-w,-h,0,w,-h,0,w,h,0,-w,h,0];
- // Two triangles, not a separately detected silhouette or a new volume.
- geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
- geometry.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,1,1,0,1],2));
- geometry.setIndex([0,1,2,0,2,3]);
- geometry.computeVertexNormals();
- const material=new THREE.MeshBasicMaterial({map:textureFor(name),side:THREE.DoubleSide,transparent:false});
- const mesh=new THREE.Mesh(geometry,material);
- mesh.name='Projected_Texture_'+name.toUpperCase()+'_On_Front_Derived_Surface';
- mesh.position.set(position.x||0,position.y||0,position.z||0);
- if(rotation)mesh.rotation.set(rotation.x||0,rotation.y||0,rotation.z||0);
- return mesh;
-}
-function createFrontOutlineTexture(info,name,position,rotation,mirrorU=false){
- if(!info||!faceData[name])return null;
- const geometry=new THREE.ShapeGeometry(info.shape);
- const pos=geometry.getAttribute('position'),uvs=new Float32Array(pos.count*2),b=info.bounds;
- for(let i=0;i<pos.count;i++){
-  const nx=Math.max(0,Math.min(1,pos.getX(i)/info.planeWidth+.5));
-  const ny=Math.max(0,Math.min(1,pos.getY(i)/info.planeHeight));
-  const px=b.minX+nx*(b.maxX-b.minX),py=b.maxY-ny*(b.maxY-b.minY);
-  let u=px/(ANALYSIS-1),v=1-py/(ANALYSIS-1);
-  if(mirrorU)u=1-u;
-  uvs[i*2]=u;uvs[i*2+1]=v;
- }
- geometry.setAttribute('uv',new THREE.BufferAttribute(uvs,2));
- const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({map:textureFor(name),side:THREE.DoubleSide}));
- mesh.name='Projected_Texture_'+name.toUpperCase()+'_On_Front_Geometry';
- mesh.position.set(position.x||0,position.y||0,position.z||0);
- if(rotation)mesh.rotation.set(rotation.x||0,rotation.y||0,rotation.z||0);
+ const materials=[
+  new THREE.MeshBasicMaterial({map:faceTexture('front'),side:THREE.DoubleSide}),
+  new THREE.MeshBasicMaterial({map:faceTexture(backName,backName==='front'),side:THREE.DoubleSide}),
+  new THREE.MeshBasicMaterial({map:faceTexture('left'),color:faceTexture('left')?0xffffff:0x777d76,side:THREE.DoubleSide}),
+  new THREE.MeshBasicMaterial({map:faceTexture('right',!faceData.right&&!!faceData.left),color:faceTexture('right')||faceData.left?0xffffff:0x777d76,side:THREE.DoubleSide}),
+  new THREE.MeshBasicMaterial({map:faceTexture('top'),color:faceTexture('top')?0xffffff:0x454943,side:THREE.DoubleSide}),
+  new THREE.MeshBasicMaterial({map:faceTexture('bottom'),color:faceTexture('bottom')?0xffffff:0x55584f,side:THREE.DoubleSide}),
+  new THREE.MeshBasicMaterial({color:0x85877f,side:THREE.DoubleSide})
+ ];
+ const mesh=new THREE.Mesh(geometry,materials);
+ mesh.name='Secret_Tales_Single_Front_Master_Triangulated_Mesh';
+ mesh.userData.geometrySource='front-contour-only';
+ mesh.userData.textureSources={front:'front',back:backName,left:faceData.left?'left':(faceData.right?'mirrored-right':'neutral'),right:faceData.right?'right':(faceData.left?'mirrored-left':'neutral'),roof:faceData.top?'top':'neutral',bottom:faceData.bottom?'bottom':'neutral'};
  return mesh;
 }
 function disposeCurrentModel(){
@@ -785,31 +826,8 @@ function createFacadeShellModel(){
  const frontInfo=createMaskShapeInfo('front',width,height);
  if(!frontInfo)throw new Error('Die Frontkontur konnte nicht als geschlossene Gebäudefläche aufgebaut werden. Bitte Hintergrund prüfen.');
  const group=new THREE.Group();group.name='Secret_Tales_Front_Master_Geometry';
- const shell=createContourShell(frontInfo,depth);group.add(shell);
-
- // Front and rear use the exact same triangulated front outline.
- const front=createFrontOutlineTexture(frontInfo,'front',{z:depth/2+.003},{});
- if(front)group.add(front);
- const backName=faceData.back?'back':'front';
- const back=createFrontOutlineTexture(frontInfo,backName,{z:-depth/2-.003},{y:Math.PI},backName==='front');
- if(back)group.add(back);
-
- // The side elevations are texture projections only. Their planes are sized
- // from the front-derived edge/eave heights and share the building ground.
- const leftHeight=getFrontSideEdgeHeight(frontInfo,'left');
- const rightHeight=getFrontSideEdgeHeight(frontInfo,'right');
- const left=createPlaneTextureMesh('left',depth,leftHeight,{x:-width/2-.003,y:leftHeight/2,z:0},{y:-Math.PI/2});
- if(left)group.add(left);
- const right=createPlaneTextureMesh('right',depth,rightHeight,{x:width/2+.003,y:rightHeight/2,z:0},{y:Math.PI/2});
- if(right)group.add(right);
-
- // Top and bottom photos are mapped as two-triangle texture skins only.
- // They do not create or alter any silhouette, wall, roof or volume geometry.
- const top=createPlaneTextureMesh('top',width,depth,{x:0,y:height-.003,z:0},{x:-Math.PI/2});
- if(top)group.add(top);
- const bottom=createPlaneTextureMesh('bottom',width,depth,{x:0,y:.003,z:0},{x:Math.PI/2});
- if(bottom)group.add(bottom);
-
+ const mesh=createUnifiedBuildingMesh(frontInfo,width,height,depth);
+ group.add(mesh);
  modelGroup=group;scene.add(group);
  const max=Math.max(width,height,depth);
  controls.target.set(0,height/2,0);
@@ -819,7 +837,7 @@ function createFacadeShellModel(){
  group.traverse(o=>{if(o.isMesh&&o.geometry)triangles+=o.geometry.index?o.geometry.index.count/3:o.geometry.attributes.position.count/3;});
  $('statVoxels').textContent=String(frontInfo.points.length);
  $('widthOut').textContent=fmt(width);$('heightOut').textContent=fmt(height);$('depthOut').textContent=fmt(depth);
- $('modelState').textContent='Front-Master · trianguliert · '+Math.round(triangles)+' Dreiecke';
+ $('modelState').textContent='Ein Mesh · Dreiecke · '+Math.round(triangles)+' Dreiecke';
  generated=true;$('glbBtn').disabled=false;$('jsonBtn').disabled=false;$('rebuildBtn').disabled=false;
  renderer.render(scene,camera);
 }
@@ -836,7 +854,7 @@ async function recognizeAndBuild(){
   createFacadeShellModel();
   const skipped=faceNames.filter(name=>faceData[name]&&!faceData[name].maskValid);
   const note=skipped.length?' Nicht sicher erkannte Ansichten wurden nicht als Geometrie verwendet: '+skipped.join(', '):'';
-  const message='Frontkontur erkannt: '+projections.length+' Ansichten verarbeitet. Leichtes Flächenmodell mit '+Math.round(facePolygonsFallback())+' Dreiecken und '+$('statVoxels').textContent+' Front-Konturpunkten erstellt. Dachschrägen und Gebäudeecken folgen der erkannten Außenkontur.'+note;
+  const message='Frontkontur erkannt: '+projections.length+' Texturansichten verarbeitet. Ein gemeinsames Front-Master-Mesh mit '+Math.round(facePolygonsFallback())+' Dreiecken und '+$('statVoxels').textContent+' Front-Konturpunkten erstellt. Dachschrägen und Gebäudeecken folgen der erkannten Außenkontur.'+note;
   say(message,'good');
  }catch(error){console.error(error);say('Flächenrekonstruktion fehlgeschlagen: '+error.message,'error');}
  finally{$('analyzeBtn').disabled=!faceData.front;$('analyzeBtn').textContent='✦ FORM ERKENNEN & 3D GENERIEREN';}
