@@ -76,7 +76,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
      <div class="face-card" data-face="front">
       <div class="face-top"><strong>FRONT</strong><small>Vorne · +Z</small></div>
       <div class="face-preview" id="previewBox-front"><img id="preview-front" alt="Fronttextur"><span id="empty-front">Frontfoto wählen</span><canvas id="mask-preview-front" aria-hidden="true"></canvas></div>
-      <div class="face-actions"><label class="upload-button" for="file-front">＋ FOTO WÄHLEN</label><input id="file-front" type="file" accept="image/*"><button data-pick="front">HINTERGRUND</button></div><div class="face-state" id="state-front">Noch kein Bild</div>
+      <div class="face-actions"><label class="upload-button" for="file-front">＋ FOTO WÄHLEN</label><input id="file-front" type="file" accept="image/*,.heic,.heif"><button data-pick="front">HINTERGRUND</button></div><div class="face-state" id="state-front">Noch kein Bild</div>
      </div>
      <div class="face-card" data-face="back">
       <div class="face-top"><strong>RÜCKSEITE</strong><small>Hinten · −Z</small></div>
@@ -177,30 +177,42 @@ new ResizeObserver(resize).observe(renderer.domElement);resize();
 function say(message,kind){$('status').textContent=message;$('status').className='status'+(kind?' '+kind:'');}
 function fmt(v){return Number(v).toFixed(1).replace('.',',')+' m';}
 function countFaces(){const count=faceNames.filter(n=>!!faceData[n]).length;$('faceCount').textContent=count+' / 6 Texturen';$('statFaces').textContent=count+' / 6';$('analyzeBtn').disabled=!faceData.front||count===0;$('webpZipBtn').disabled=count===0;}
-function makeSquareWebP(file){
- return new Promise((resolve,reject)=>{
+async function decodeUploadedImage(file){
+ // MIME-Typen sind bei iPhone-/iCloud-Dateien gelegentlich leer. Deshalb
+ // nicht anhand von file.type abbrechen, sondern den Browser dekodieren lassen.
+ if(typeof createImageBitmap==='function'){
+  try{return await createImageBitmap(file,{imageOrientation:'from-image'});}catch(_){}
+ }
+ return await new Promise((resolve,reject)=>{
   const src=URL.createObjectURL(file),img=new Image();
-  img.onload=()=>{
-   try{
-    const canvas=document.createElement('canvas');canvas.width=528;canvas.height=528;
-    const ctx=canvas.getContext('2d',{alpha:false});
-    ctx.fillStyle='#252d27';ctx.fillRect(0,0,528,528);
-    const scale=Math.min(496/img.width,496/img.height);
-    const w=img.width*scale,h=img.height*scale;
-    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
-    ctx.drawImage(img,(528-w)/2,(528-h)/2,w,h);
-    const result=canvas.toDataURL('image/webp',.9);
-    URL.revokeObjectURL(src);
-    if(!result.startsWith('data:image/webp'))throw new Error('Dieser Browser unterstützt den WebP-Export nicht.');
-    const squareImage=new Image();
-    squareImage.onload=()=>resolve({dataUrl:result,image:squareImage,width:528,height:528});
-    squareImage.onerror=()=>reject(new Error('WebP-Textur konnte nicht gelesen werden.'));
-    squareImage.src=result;
-   }catch(error){URL.revokeObjectURL(src);reject(error);}
-  };
-  img.onerror=()=>{URL.revokeObjectURL(src);reject(new Error('Das Bild konnte nicht geladen werden.'))};
+  img.onload=()=>{URL.revokeObjectURL(src);resolve(img);};
+  img.onerror=()=>{URL.revokeObjectURL(src);reject(new Error('Dieses Bildformat kann der Browser nicht öffnen. Bitte das Foto als JPG oder PNG exportieren und erneut wählen.'));};
   img.src=src;
  });
+}
+async function makeSquareWebP(file){
+ const img=await decodeUploadedImage(file);
+ try{
+  const width=img.width||img.naturalWidth,height=img.height||img.naturalHeight;
+  if(!width||!height)throw new Error('Das ausgewählte Bild hat keine gültige Bildgröße.');
+  const canvas=document.createElement('canvas');canvas.width=528;canvas.height=528;
+  const ctx=canvas.getContext('2d',{alpha:false});
+  if(!ctx)throw new Error('Der Browser konnte die Bildverarbeitung nicht starten.');
+  ctx.fillStyle='#252d27';ctx.fillRect(0,0,528,528);
+  const scale=Math.min(496/width,496/height);
+  const w=width*scale,h=height*scale;
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+  ctx.drawImage(img,(528-w)/2,(528-h)/2,w,h);
+  const result=canvas.toDataURL('image/webp',.9);
+  if(!result.startsWith('data:image/webp'))throw new Error('Dieser Browser unterstützt den WebP-Export nicht.');
+  const squareImage=new Image();
+  await new Promise((resolve,reject)=>{
+   squareImage.onload=resolve;
+   squareImage.onerror=()=>reject(new Error('Die erzeugte WebP-Textur konnte nicht gelesen werden.'));
+   squareImage.src=result;
+  });
+  return {dataUrl:result,image:squareImage,width:528,height:528};
+ }finally{if(typeof img.close==='function')img.close();}
 }
 function setFacePreview(name){
  const data=faceData[name],preview=$('preview-'+name),empty=$('empty-'+name),state=$('state-'+name),overlay=$('mask-preview-'+name);
@@ -226,7 +238,8 @@ function setFacePreview(name){
  }
 }
 async function loadFace(name,file){
- if(!file||!file.type.startsWith('image/'))return;
+ if(!file)return;
+ say(name.toUpperCase()+': Foto wird geladen und verarbeitet …','warn');
  try{
   const data=await makeSquareWebP(file);
   data.fileName=file.name.replace(/\.[^.]+$/,'')+'-528x528.webp';
@@ -237,7 +250,7 @@ async function loadFace(name,file){
   generated=false;$('modelState').textContent='Bilder aktualisiert – neu generieren';
   $('glbBtn').disabled=true;$('jsonBtn').disabled=true;$('rebuildBtn').disabled=true;
   say(name.toUpperCase()+': Bild wurde in ein 528 × 528 WebP umgewandelt und die Silhouette geprüft.','good');
- }catch(error){say(error.message,'error');}
+ }catch(error){console.error('Bild-Upload fehlgeschlagen:',error);say(name.toUpperCase()+': '+(error?.message||'Bild konnte nicht verarbeitet werden.'),'error');}
 }
 for(const name of faceNames){
  $('file-'+name).addEventListener('change',async event=>{
