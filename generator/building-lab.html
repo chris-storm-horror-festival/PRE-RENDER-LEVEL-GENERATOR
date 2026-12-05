@@ -173,9 +173,24 @@ input[type=range]{accent-color:#f3d34a}
   </section>
 </main>
 <script type="module">
-import * as THREE from 'three';
-import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
+// Load 3D dependencies without blocking the image-upload/analyzer UI.
+let THREE=null,OrbitControls=null,GLTFExporter=null,threeLoadError=null;
+try{
+  const modules=await Promise.race([
+    Promise.all([
+      import('three'),
+      import('three/addons/controls/OrbitControls.js'),
+      import('three/addons/exporters/GLTFExporter.js')
+    ]),
+    new Promise((_,reject)=>setTimeout(()=>reject(new Error('3D-Bibliothek antwortet nicht (Timeout).')),10000))
+  ]);
+  THREE=modules[0];
+  OrbitControls=modules[1].OrbitControls;
+  GLTFExporter=modules[2].GLTFExporter;
+}catch(error){
+  threeLoadError=error;
+  console.error('Three.js could not be loaded; continuing with 2D image analysis:',error);
+}
 
 const $=id=>document.getElementById(id);
 const sourceCanvas=document.createElement('canvas');
@@ -189,29 +204,38 @@ const textureCtx=textureCanvas.getContext('2d');
 const auxiliaryViews={left:null,right:null,rear:null};
 let estimatedSideDepth=null;
 const view=$('view3d');
-// A missing/blocked WebGL context must never prevent image upload and 2D analysis.
+// 2D upload and silhouette analysis must keep working if WebGL or the CDN is unavailable.
 let renderer=null,webglUnavailable=false;
-try{
-  renderer=new THREE.WebGLRenderer({canvas:view,antialias:true,alpha:false});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
-  renderer.setClearColor(0x0b100d,1);
-  renderer.outputColorSpace=THREE.SRGBColorSpace;
-}catch(error){
+let scene,camera,controls;
+if(THREE&&OrbitControls){
+  scene=new THREE.Scene();scene.background=new THREE.Color(0x0b100d);
+  camera=new THREE.PerspectiveCamera(38,1,.01,500);camera.position.set(0,4,14);
+  scene.add(new THREE.HemisphereLight(0xe4eee7,0x353c35,2.1));
+  const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(-5,9,7);scene.add(key);
+  const fill=new THREE.DirectionalLight(0xb9cbb9,.7);fill.position.set(5,4,-4);scene.add(fill);
+  const grid=new THREE.GridHelper(40,40,0x536257,0x2d3a31);grid.position.y=-.02;scene.add(grid);
+  try{
+    renderer=new THREE.WebGLRenderer({canvas:view,antialias:true,alpha:false});
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+    renderer.setClearColor(0x0b100d,1);
+    renderer.outputColorSpace=THREE.SRGBColorSpace;
+  }catch(error){
+    webglUnavailable=true;
+    console.warn('WebGL preview unavailable; image analysis remains enabled:',error);
+  }
+  controls=new OrbitControls(camera,view);controls.enableDamping=true;controls.target.set(0,2,0);
+}else{
   webglUnavailable=true;
-  console.warn('3D preview unavailable; image analysis remains enabled:',error);
+  scene={add(){},remove(){}};
+  camera={aspect:1,near:.01,far:500,position:{set(){}},updateProjectionMatrix(){}};
+  controls={target:{set(){}},update(){}};
+}
+if(webglUnavailable){
   const note=document.createElement('div');
   note.className='empty';
-  note.textContent='3D-Vorschau nicht verfügbar. Bild-Upload und Silhouettenanalyse funktionieren trotzdem.';
+  note.textContent='3D-Vorschau nicht verfügbar ('+(threeLoadError?.message||'WebGL nicht verfügbar')+'). Bild-Upload und Silhouettenanalyse bleiben aktiv.';
   view.parentElement?.appendChild(note);
 }
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x0b100d);
-const camera=new THREE.PerspectiveCamera(38,1,.01,500);
-camera.position.set(0,4,14);
-scene.add(new THREE.HemisphereLight(0xe4eee7,0x353c35,2.1));
-const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(-5,9,7);scene.add(key);
-const fill=new THREE.DirectionalLight(0xb9cbb9,.7);fill.position.set(5,4,-4);scene.add(fill);
-const grid=new THREE.GridHelper(40,40,0x536257,0x2d3a31);grid.position.y=-.02;scene.add(grid);
-const controls=new OrbitControls(camera,view);controls.enableDamping=true;controls.target.set(0,2,0);
 let uploadedImage=null,imageName='building',imageWidth=0,imageHeight=0,analysisCanvasWidth=0,analysisCanvasHeight=0;
 let imagePixels=null,foregroundMask=null,contour=[],bounds=null,bgColor=null,manualBackground=false,pickBackground=false;
 let sourceHasAlpha=false;
@@ -582,7 +606,10 @@ function analyzeBuilding(showMessage=true){
   // Reject a nearly full-frame mask: it almost always means background selection missed.
   $('metricPoints').textContent=String(contour.length);
   $('metricArea').textContent=(ratio*100).toFixed(1)+'%';
-  $('generateBtn').disabled=false;
+  $('generateBtn').disabled=!THREE||!OrbitControls;
+  if(!THREE||!OrbitControls){
+    setStatus('geometryStatus','2D-Silhouette erkannt. 3D-Bibliothek konnte nicht geladen werden; Bildanalyse ist aktiv, 3D-Generierung wartet auf die Verbindung.','warn');
+  }
   updateSideDepthEstimate();
   openingCandidates=detectFacadeOpenings();
   applySemanticFrontResults();
@@ -991,6 +1018,7 @@ function applyBuildingDisplayMode(){
   $('solidBtn').textContent=solidMode?'TEXTUR ANZEIGEN':'GRAU ANZEIGEN';
 }
 function buildBuilding(){
+  if(!THREE||!OrbitControls){setStatus('modelStatus','3D-Generierung nicht verfügbar: Three.js konnte nicht geladen werden. Bitte Seite neu laden oder CDN-Verbindung prüfen.','error');return;}
   if(!analyzeBuilding(false))return;
   try{
     const layout=createTexture();
@@ -1150,4 +1178,4 @@ async function exportBuilding(){
 }
 $('exportBtn').addEventListener('click',exportBuilding);
 function animate(){requestAnimationFrame(animate);controls.update();if(renderer)renderer.render(scene,camera);}
-animate();
+animate();\n</script>\n</body>\n</html>\n
