@@ -345,17 +345,19 @@ function occupiedAt(px,py,pz){
 }
 function gridIndex(x,y,z){return (y*GRID+z)*GRID+x;}
 function buildOccupancy(){
- const grid=new Uint8Array(GRID*GRID*GRID);let count=0;
+ const grid=new Uint8Array(GRID*GRID*GRID);let count=0,usedFrontOnly=false;
  for(let y=0;y<GRID;y++)for(let z=0;z<GRID;z++)for(let x=0;x<GRID;x++){
   if(occupiedAt((x+.5)/GRID,(y+.5)/GRID,(z+.5)/GRID)){grid[gridIndex(x,y,z)]=1;count++;}
  }
  if(count<12&&faceData.front){
+  usedFrontOnly=true;
+  count=0;
+  grid.fill(0);
   for(let y=0;y<GRID;y++)for(let z=0;z<GRID;z++)for(let x=0;x<GRID;x++){
    if(maskAt('front',(x+.5)/GRID,1-(y+.5)/GRID)){grid[gridIndex(x,y,z)]=1;count++;}
   }
-  say('Die Seiten-Silhouetten passen nur teilweise zusammen. Für den Blockout wurde deshalb die Frontform als Volumen extrudiert; alle geladenen Fotos bleiben als Texturen erhalten.','warn');
  }
- return{grid,count};
+ return{grid,count,usedFrontOnly};
 }
 const directions=['front','back','left','right','top','bottom'];
 const colors={front:0x99917d,back:0x777d70,left:0x727d72,right:0x858d87,top:0x514b40,bottom:0x42463e};
@@ -443,11 +445,14 @@ async function recognizeAndBuild(){
    return;
   }
   const projections=faceNames.filter(name=>faceData[name]&&faceData[name].maskValid);
-  occupancy=buildOccupancy().grid;
-  if(!occupancy.some(v=>v)){say('Aus den Ansichten konnte keine gemeinsame Gebäudeform gebildet werden. Prüfe die Hintergrundauswahl und erhöhe die Toleranz.','error');return;}
+  const built=buildOccupancy();
+  occupancy=built.grid;
+  if(!occupancy.some(v=>v)){say('Aus den Ansichten konnte keine Gebäudeform gebildet werden. Prüfe die Hintergrundauswahl und erhöhe die Toleranz.','error');return;}
   createVoxelModel();
   const skipped=faceNames.filter(name=>faceData[name]&&!faceData[name].maskValid);
-  say('Form erkannt: '+projections.length+' Ansichten wurden für die Geometrie verwendet. Low-Poly-Modell mit '+Math.round(facePolygonsFallback())+' Dreiecken aufgebaut.'+(skipped.length?' Nicht sicher erkannte Ansichten bleiben als Texturen verfügbar: '+skipped.join(', '):''),'good');
+  const fallbackNote=built.usedFrontOnly?' Die zusätzlichen Silhouetten passten nicht zusammen; deshalb wurde die Frontform als Volumen extrudiert.':'';
+  const message='Form erkannt: '+projections.length+' Ansichten wurden für die Geometrie verwendet. Low-Poly-Modell mit '+Math.round(facePolygonsFallback())+' Dreiecken aufgebaut.'+fallbackNote+(skipped.length?' Nicht sicher erkannte Ansichten bleiben als Texturen verfügbar: '+skipped.join(', '):'');
+  say(message,built.usedFrontOnly?'warn':'good');
  }catch(error){say('Formerkennung fehlgeschlagen: '+error.message,'error');}
  finally{$('analyzeBtn').disabled=!faceData.front;$('analyzeBtn').textContent='✦ FORM ERKENNEN & 3D GENERIEREN';}
 }
