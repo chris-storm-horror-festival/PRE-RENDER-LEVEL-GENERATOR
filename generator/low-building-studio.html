@@ -65,7 +65,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
 <main>
  <section class="intro">
   <div><h1>Silhouetten erkennen → 3D-Form aufbauen</h1><p>Die Kontur wird in allen sechs Ansichten sichtbar markiert. Front, Rückseite, Seiten, Dach und Boden werden zu einem gemeinsamen 3D-Volumen kombiniert. Bei nur einem Frontfoto entsteht ein bewusst flaches Modell mit leichter Tiefe. Alle Fotos werden auf exakt 528 × 528 Pixel vereinheitlicht. Falls iOS kein WebP erzeugen kann, wird automatisch JPG verwendet.</p></div>
-  <div class="pill">DETAIL-REKONSTRUKTION · 64³ VOXEL · FASSADEN-RELIEF</div>
+  <div class="pill">DETAIL-REKONSTRUKTION · 96³ VOXEL · FASSADEN-RELIEF</div>
  </section>
  <div class="layout">
   <section class="panel">
@@ -109,7 +109,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
      <input id="tolerance" type="range" min="12" max="120" step="2" value="48">
      <div class="action-row"><button id="analyzeBtn" class="primary" disabled>✦ FORM ERKENNEN & 3D GENERIEREN</button></div>
      <div class="action-row"><button id="webpZipBtn" disabled>↓ TEXTUREN ALS ZIP EXPORTIEREN</button><button id="resetBtn">ZURÜCKSETZEN</button></div>
-     <div class="hint" style="margin-top:7px">Die grüne Kontur zeigt die erkannte Silhouette. Gültige Ansichten werden als Visual Hull zu einem 64 × 64 × 64 Detail-Volumen kombiniert; die voreingestellte Tiefe bleibt bewusst dezent.</div>
+     <div class="hint" style="margin-top:7px">Die grüne Kontur zeigt die erkannte Silhouette. Gültige Ansichten werden als Visual Hull zu einem 96 × 96 × 96 Detail-Volumen kombiniert; die voreingestellte Tiefe bleibt bewusst dezent.</div>
     </div>
     <div id="status" class="status">Bereit. Für die Formerkennung wird mindestens eine Frontansicht benötigt.</div>
     <div class="stats">
@@ -122,7 +122,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
   <section class="panel">
    <div class="panel-head"><strong>02 · ERZEUGTES LOW-POLY-MODELL</strong><span id="modelState" class="hint">Noch nicht generiert</span></div>
    <canvas id="modelCanvas"></canvas>
-   <div class="viewer-foot"><span>Touch: drehen · zwei Finger: zoomen</span><span>PS1-Low-Poly · 64³ Detailraster · Fassaden-Relief</span></div>
+   <div class="viewer-foot"><span>Touch: drehen · zwei Finger: zoomen</span><span>PS1-Low-Poly · 96³ Detailraster · Fassaden-Relief</span></div>
    <div class="panel-body">
     <strong style="font-size:10px;letter-spacing:.8px">FORM & GRÖSSE</strong>
     <div class="stats" style="margin-top:8px">
@@ -151,8 +151,8 @@ import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 const $=id=>document.getElementById(id);
 const faceNames=['front','back','left','right','top','bottom'];
 const faceData=Object.fromEntries(faceNames.map(name=>[name,null]));
-const ANALYSIS=192;
-const GRID=64;
+const ANALYSIS=256;
+const GRID=96;
 let pickFace=null;
 let occupancy=null;
 let voxelCount=0;
@@ -504,6 +504,75 @@ function addFaceQuad(bucket,direction,points,width,height,depth){
  }
  bucket.indices.push(base,base+1,base+2,base,base+2,base+3);
 }
+function createFacadeReliefMesh(name,width,height,depth){
+ const data=faceData[name];
+ if(!data||!data.maskValid||!data.mask)return null;
+ const bounds=data.maskBounds||{minX:0,minY:0,maxX:ANALYSIS-1,maxY:ANALYSIS-1};
+ const sourceX=bounds.minX/(ANALYSIS-1)*528;
+ const sourceY=bounds.minY/(ANALYSIS-1)*528;
+ const sourceW=Math.max(1,(bounds.maxX-bounds.minX)/(ANALYSIS-1)*528);
+ const sourceH=Math.max(1,(bounds.maxY-bounds.minY)/(ANALYSIS-1)*528);
+ const canvas=document.createElement('canvas');canvas.width=528;canvas.height=528;
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});
+ if(!ctx)return null;
+ ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+ ctx.drawImage(data.image,sourceX,sourceY,sourceW,sourceH,0,0,528,528);
+ const pixels=ctx.getImageData(0,0,528,528);
+ // Crop and apply the detected silhouette as alpha so the facade has a clean
+ // outline even where the voxel shell has stair-stepped edges.
+ for(let y=0;y<528;y++)for(let x=0;x<528;x++){
+  const u=x/527,v=y/527;
+  const mx=Math.max(0,Math.min(ANALYSIS-1,Math.round(bounds.minX+u*(bounds.maxX-bounds.minX))));
+  const my=Math.max(0,Math.min(ANALYSIS-1,Math.round(bounds.minY+v*(bounds.maxY-bounds.minY))));
+  pixels.data[(y*528+x)*4+3]=data.mask[my*ANALYSIS+mx]?255:0;
+ }
+ ctx.putImageData(pixels,0,0);
+ const map=new THREE.CanvasTexture(canvas);
+ map.colorSpace=THREE.SRGBColorSpace;
+ map.magFilter=THREE.LinearFilter;
+ map.minFilter=THREE.LinearMipmapLinearFilter;
+ map.generateMipmaps=true;
+ map.anisotropy=renderer.capabilities.getMaxAnisotropy();
+
+ // A subdivided facade surface turns the original photograph into shallow
+ // geometry: bright frames/signage and darker window panes sit at different
+ // depths instead of relying solely on a flat texture.
+ const segments=160;
+ const geometry=new THREE.PlaneGeometry(width,height,segments,segments);
+ const position=geometry.getAttribute('position');
+ const uv=geometry.getAttribute('uv');
+ const imageData=ctx.getImageData(0,0,528,528).data;
+ for(let i=0;i<position.count;i++){
+  const u=uv.getX(i),v=uv.getY(i);
+  const x=Math.max(0,Math.min(527,Math.round(u*527)));
+  const y=Math.max(0,Math.min(527,Math.round((1-v)*527)));
+  const p=(y*528+x)*4;
+  if(imageData[p+3]<8){position.setZ(i,0);continue;}
+  const luminance=imageData[p]*.299+imageData[p+1]*.587+imageData[p+2]*.114;
+  const relief=((luminance-128)/127)*.075;
+  position.setZ(i,relief);
+ }
+ position.needsUpdate=true;
+ geometry.computeVertexNormals();
+ const material=new THREE.MeshStandardMaterial({
+  map,
+  color:0xffffff,
+  roughness:1,
+  metalness:0,
+  transparent:true,
+  alphaTest:.035,
+  side:THREE.DoubleSide,
+  polygonOffset:true,
+  polygonOffsetFactor:-2,
+  polygonOffsetUnits:-2
+ });
+ const mesh=new THREE.Mesh(geometry,material);
+ mesh.name='Building_'+name.toUpperCase()+'_Geometric_Facade_Relief';
+ mesh.position.set(0,height/2,name==='front'?depth/2+.025:-depth/2-.025);
+ mesh.renderOrder=3;
+ if(name==='back')mesh.rotation.y=Math.PI;
+ return mesh;
+}
 function createVoxelModel(){
  if(modelGroup){
   scene.remove(modelGroup);
@@ -552,6 +621,13 @@ function createVoxelModel(){
   });
   const mesh=new THREE.Mesh(geometry,material);mesh.name='Building_'+direction.toUpperCase()+'_Textured_Faces';mesh.userData.face=direction;group.add(mesh);
   facePolygons+=b.indices.length/3;
+ }
+ // Add finely subdivided photo-derived facade relief over the voxel shell.
+ // The shell supplies mass and side depth; these surfaces restore crisp windows,
+ // signage, balcony rails and roof edges at oblique viewing angles.
+ for(const face of ['front','back']){
+  const relief=createFacadeReliefMesh(face,width,height,depth);
+  if(relief)group.add(relief);
  }
  modelGroup=group;scene.add(group);
  const max=Math.max(width,height,depth);
