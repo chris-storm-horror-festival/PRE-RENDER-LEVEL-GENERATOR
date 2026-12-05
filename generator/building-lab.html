@@ -189,10 +189,21 @@ const textureCtx=textureCanvas.getContext('2d');
 const auxiliaryViews={left:null,right:null,rear:null};
 let estimatedSideDepth=null;
 const view=$('view3d');
-const renderer=new THREE.WebGLRenderer({canvas:view,antialias:true,alpha:false});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
-renderer.setClearColor(0x0b100d,1);
-renderer.outputColorSpace=THREE.SRGBColorSpace;
+// A missing/blocked WebGL context must never prevent image upload and 2D analysis.
+let renderer=null,webglUnavailable=false;
+try{
+  renderer=new THREE.WebGLRenderer({canvas:view,antialias:true,alpha:false});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  renderer.setClearColor(0x0b100d,1);
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+}catch(error){
+  webglUnavailable=true;
+  console.warn('3D preview unavailable; image analysis remains enabled:',error);
+  const note=document.createElement('div');
+  note.className='empty';
+  note.textContent='3D-Vorschau nicht verfügbar. Bild-Upload und Silhouettenanalyse funktionieren trotzdem.';
+  view.parentElement?.appendChild(note);
+}
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x0b100d);
 const camera=new THREE.PerspectiveCamera(38,1,.01,500);
 camera.position.set(0,4,14);
@@ -200,7 +211,7 @@ scene.add(new THREE.HemisphereLight(0xe4eee7,0x353c35,2.1));
 const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(-5,9,7);scene.add(key);
 const fill=new THREE.DirectionalLight(0xb9cbb9,.7);fill.position.set(5,4,-4);scene.add(fill);
 const grid=new THREE.GridHelper(40,40,0x536257,0x2d3a31);grid.position.y=-.02;scene.add(grid);
-const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,2,0);
+const controls=new OrbitControls(camera,view);controls.enableDamping=true;controls.target.set(0,2,0);
 let uploadedImage=null,imageName='building',imageWidth=0,imageHeight=0,analysisCanvasWidth=0,analysisCanvasHeight=0;
 let imagePixels=null,foregroundMask=null,contour=[],bounds=null,bgColor=null,manualBackground=false,pickBackground=false;
 let sourceHasAlpha=false;
@@ -213,7 +224,7 @@ function setStatus(id,message,type=''){
 }
 function resizeRenderer(){
   const rect=view.getBoundingClientRect(),w=Math.max(1,rect.width),h=Math.max(1,rect.height);
-  renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+  if(renderer)renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
 }
 window.addEventListener('resize',resizeRenderer);resizeRenderer();
 function drawPreview(){
@@ -269,8 +280,15 @@ function setLoadedImage(img,file){
   foregroundMask=null;contour=[];bounds=null;bgColor=null;manualBackground=false;pickBackground=false;generatedTexture=null;generatedTextureBlob=null;solidMode=false;
   $('metricPoints').textContent='–';$('metricArea').textContent='–';
   drawPreview();
-  setStatus('analysisStatus',sourceHasAlpha?'Transparente PNG erkannt. Vorhandene Alpha-Kanäle werden direkt übernommen – inklusive Zaunlücken, Toröffnungen und einzelner Bildteile. Keine Hintergrundentfernung nötig.':'Foto geladen. Hintergrund automatisch erkennen oder eine Hintergrundfarbe direkt im Bild anklicken.','good');
-  analyzeBuilding(false);
+  setStatus('analysisStatus',sourceHasAlpha?'Transparente PNG erkannt. Vorhandene Alpha-Kanäle werden direkt übernommen – inklusive Zaunlücken, Toröffnungen und einzelner Bildteile. Keine Hintergrundentfernung nötig.':'Foto geladen. Hintergrund wird automatisch analysiert. Falls die Silhouette nicht stimmt, Hintergrund direkt im Foto anklicken.','good');
+  try{
+    const ok=analyzeBuilding(false);
+    if(!ok&&$('analysisStatus').textContent==='')setStatus('analysisStatus','Bild geladen, aber keine Silhouette erkannt. Bitte Hintergrund anklicken.','warn');
+  }catch(error){
+    console.error('Image analysis failed:',error);
+    $('generateBtn').disabled=true;
+    setStatus('analysisStatus','Bild wurde geladen, aber die Erkennung ist fehlgeschlagen: '+(error?.message||error),'error');
+  }
 }
 function quantizedBorderColor(data,w,h){
   const hist=new Map(),add=(x,y)=>{
@@ -372,20 +390,45 @@ $('applySideDepthBtn').addEventListener('click',()=>{
   $('depthOut').textContent=Number($('buildingDepth').value).toFixed(2)+' m';
   setStatus('geometryStatus','Seitentiefe aus Seitenfoto übernommen: '+$('buildingDepth').value+' m.','good');
 });
-$('fileInput').addEventListener('change',event=>{
-  const file=event.target.files?.[0];if(!file)return;
+function isSupportedImageFile(file){
+  if(!file)return false;
+  const type=(file.type||'').toLowerCase(),name=(file.name||'').toLowerCase();
+  return ['image/png','image/jpeg','image/webp','image/avif'].includes(type)||/\\.(png|jpe?g|webp|avif)$/i.test(name);
+}
+function loadMainImageFile(file){
+  if(!isSupportedImageFile(file)){
+    setStatus('analysisStatus','Dateiformat nicht unterstützt. Bitte PNG, JPG, WEBP oder AVIF verwenden.','error');
+    return;
+  }
+  setStatus('analysisStatus','Bild wird geladen und analysiert …','warn');
   const url=URL.createObjectURL(file),img=new Image();
-  img.onload=()=>{setLoadedImage(img,file);URL.revokeObjectURL(url);};
-  img.onerror=()=>{URL.revokeObjectURL(url);setStatus('analysisStatus','Das Bild konnte nicht geladen werden.','error');};
+  img.onload=()=>{
+    try{
+      if(!img.naturalWidth||!img.naturalHeight)throw new Error('Das Bild hat keine gültigen Abmessungen.');
+      setLoadedImage(img,file);
+    }catch(error){
+      console.error('Image upload failed:',error);
+      setStatus('analysisStatus','Upload fehlgeschlagen: '+(error?.message||error),'error');
+    }finally{URL.revokeObjectURL(url);}
+  };
+  img.onerror=()=>{
+    URL.revokeObjectURL(url);
+    setStatus('analysisStatus','Bilddatei konnte nicht geöffnet werden. Bitte als PNG oder JPG neu speichern.','error');
+  };
   img.src=url;
+}
+$('fileInput').addEventListener('click',event=>{event.currentTarget.value='';});
+$('fileInput').addEventListener('change',event=>{
+  const file=event.target.files?.[0];if(file)loadMainImageFile(file);
 });
 const drop=$('dropZone');
 drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('drag');});
 drop.addEventListener('dragleave',()=>drop.classList.remove('drag'));
 drop.addEventListener('drop',e=>{
   e.preventDefault();drop.classList.remove('drag');
-  const file=[...(e.dataTransfer?.files||[])].find(f=>/^image\/(png|jpeg|webp)$/.test(f.type));
-  if(!file)return;const dt=new DataTransfer();dt.items.add(file);$('fileInput').files=dt.files;$('fileInput').dispatchEvent(new Event('change'));
+  const file=[...(e.dataTransfer?.files||[])].find(isSupportedImageFile);
+  if(!file){setStatus('analysisStatus','Keine unterstützte Bilddatei gefunden. Bitte PNG, JPG, WEBP oder AVIF ablegen.','error');return;}
+  loadMainImageFile(file);
 });
 function colorAt(x,y){
   const px=Math.max(0,Math.min(analysisCanvasWidth-1,Math.round(x)));
@@ -992,9 +1035,9 @@ function buildBuilding(){
       backgroundColor:bgColor,tolerance:Number($('tolerance').value),
       method:alphaCutout?'Original PNG alpha channel preserved; transparent cut-outs rendered on a non-solid facade plane.':'Border-connected background segmentation, largest component, contour tracing and shallow full-volume extrusion with heuristic facade details.'
     };
-    renderer.render(scene,camera);
+    if(renderer)renderer.render(scene,camera);
   }catch(error){console.error(error);setStatus('modelStatus','3D-Generierung fehlgeschlagen: '+error.message,'error');}
-  renderer.render(scene,camera);
+  if(renderer)renderer.render(scene,camera);
 }
 $('generateBtn').addEventListener('click',buildBuilding);
 $('buildingWidth').addEventListener('input',()=>{$('widthOut').textContent=Number($('buildingWidth').value).toFixed(1)+' m';updateSideDepthEstimate();});
@@ -1103,5 +1146,5 @@ async function exportBuilding(){
   }catch(error){console.error(error);setStatus('modelStatus','Export fehlgeschlagen: '+error.message,'error');}
 }
 $('exportBtn').addEventListener('click',exportBuilding);
-function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);}
+function animate(){requestAnimationFrame(animate);controls.update();if(renderer)renderer.render(scene,camera);}
 animate();
