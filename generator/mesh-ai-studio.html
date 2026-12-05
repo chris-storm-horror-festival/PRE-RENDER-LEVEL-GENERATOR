@@ -55,7 +55,7 @@ main{width:min(1480px,100%);margin:0 auto;padding:18px}.intro{display:flex;align
      <details class="config">
       <summary>OpenAI-Verbindung</summary>
       <p class="hint">Der OpenAI-API-Key bleibt ausschließlich als geschützte Railway-Variable gespeichert. Hier wird nur die Proxy-Adresse und dein Studio-Zugangscode hinterlegt.</p>
-      <div class="config-row"><input id="apiUrl" type="url" placeholder="https://meshy-ai-proxy-production.up.railway.app"><button id="saveApiBtn">SPEICHERN</button></div>
+      <div class="config-row"><input id="apiUrl" type="url" placeholder="https://secret-tales-ai.up.railway.app"><button id="saveApiBtn">SPEICHERN</button></div>
       <div class="config-row"><input id="accessCode" type="password" autocomplete="off" placeholder="Studio-Zugangscode"><span class="hint" style="align-self:center">geschützt</span></div>
       <div class="row"><button id="testApiBtn">OPENAI-VERBINDUNG TESTEN</button><a class="file-button" href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">OPENAI API-KEYS</a></div>
       <div id="apiStatus" class="hint">Railway-Proxy-Adresse ist vorbelegt.</div>
@@ -241,10 +241,16 @@ $('dropZone').addEventListener('drop',e=>{
 });
 $('polyCount').addEventListener('input',e=>{$('polyOut').textContent=Number(e.target.value).toLocaleString('de-DE')});
 
-const RAILWAY_PROXY_URL='https://meshy-ai-proxy-production.up.railway.app';
-$('apiUrl').value=localStorage.getItem('secretTalesOpenAIProxyUrl')||RAILWAY_PROXY_URL;
-const savedAccess=localStorage.getItem('secretTalesStudioAccessCode');
-if(savedAccess)$('accessCode').value=savedAccess;
+const RAILWAY_PROXY_URL='https://secret-tales-ai.up.railway.app';
+$('apiUrl').value=localStorage.getItem('secretTalesOpenAIProxyUrl')||localStorage.getItem('secretTalesMeshyProxyUrl')||RAILWAY_PROXY_URL;
+const savedAccess=localStorage.getItem('secretTalesStudioAccessCode')||localStorage.getItem('secretTalesMeshyAccessCode');
+if(savedAccess){
+ $('accessCode').value=savedAccess;
+ localStorage.setItem('secretTalesStudioAccessCode',savedAccess);
+ localStorage.removeItem('secretTalesMeshyAccessCode');
+}
+localStorage.setItem('secretTalesOpenAIProxyUrl',$('apiUrl').value);
+localStorage.removeItem('secretTalesMeshyProxyUrl');
 $('apiStatus').textContent='Railway-Proxy ist vorbelegt. Studio-Zugangscode eintragen und Verbindung testen.';
 $('saveApiBtn').addEventListener('click',()=>{
  const value=$('apiUrl').value.trim().replace(/\/+$/,'');
