@@ -953,13 +953,6 @@ $('jsonBtn').addEventListener('click',()=>{
  $('exportStatus').textContent='JSON mit Gebäude-Konturen, Maßen und Seiten-Texturen exportiert.';
 });
 countFaces();$('toleranceOut').textContent=$('tolerance').value;applyQuality('medium',false);$('textureResolution').value='528';$('textureSummary').textContent='528 × 528';
-aceData[n].ratio}]))
- };
- const blob=new Blob([JSON.stringify(payload)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
- a.href=url;a.download='secret-tales-lowpoly-building.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);
- $('exportStatus').textContent='JSON mit Gebäude-Konturen, Maßen und Seiten-Texturen exportiert.';
-});
-countFaces();$('toleranceOut').textContent=$('tolerance').value;applyQuality('medium',false);$('textureResolution').value='528';$('textureSummary').textContent='528 × 528';
 </script>
 </body>
 </html>
