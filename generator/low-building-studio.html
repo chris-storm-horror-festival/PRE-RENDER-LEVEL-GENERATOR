@@ -138,6 +138,7 @@ import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 const $ = id => document.getElementById(id);
 const faceNames = ['front','back','left','right','top','bottom'];
 const faceImages = Object.fromEntries(faceNames.map(name=>[name,null]));
+const faceImageObjects = Object.fromEntries(faceNames.map(name=>[name,null]));
 const renderer = new THREE.WebGLRenderer({canvas:$('modelCanvas'),antialias:false,alpha:false});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -198,8 +199,9 @@ function compressPhoto(file){
   img.src=src;
  });
 }
-function faceTexture(dataUri,faceWidth,faceHeight){
- if(!dataUri)return null;
+function faceTexture(key,faceWidth,faceHeight){
+ const img=faceImageObjects[key];
+ if(!img)return null;
  const canvas=document.createElement('canvas');
  const ratio=Math.max(.15,Math.min(6,faceWidth/Math.max(.01,faceHeight)));
  const height=1024;
@@ -209,27 +211,21 @@ function faceTexture(dataUri,faceWidth,faceHeight){
  const ctx=canvas.getContext('2d');
  ctx.fillStyle='#252d27';
  ctx.fillRect(0,0,width,height);
+ const scale=Math.min(width/img.width,height/img.height);
+ const drawW=img.width*scale;
+ const drawH=img.height*scale;
+ ctx.imageSmoothingEnabled=false;
+ ctx.drawImage(img,(width-drawW)/2,(height-drawH)/2,drawW,drawH);
  const texture=new THREE.CanvasTexture(canvas);
  texture.colorSpace=THREE.SRGBColorSpace;
  texture.magFilter=THREE.NearestFilter;
  texture.minFilter=THREE.NearestFilter;
  texture.generateMipmaps=false;
- const img=new Image();
- img.onload=()=>{
-  const scale=Math.min(width/img.width,height/img.height);
-  const drawW=img.width*scale;
-  const drawH=img.height*scale;
-  ctx.fillStyle='#252d27';
-  ctx.fillRect(0,0,width,height);
-  ctx.imageSmoothingEnabled=false;
-  ctx.drawImage(img,(width-drawW)/2,(height-drawH)/2,drawW,drawH);
-  texture.needsUpdate=true;
- };
- img.src=dataUri;
+ texture.needsUpdate=true;
  return texture;
 }
 function makeMaterial(key,w,h,color){
- const texture=faceImages[key]?faceTexture(faceImages[key],w,h):null;
+ const texture=faceImages[key]?faceTexture(key,w,h):null;
  return new THREE.MeshStandardMaterial({
   color:texture?0xffffff:color,
   map:texture||null,
@@ -294,7 +290,12 @@ for(const name of faceNames){
   if(!file)return;
   if(!file.type.startsWith('image/')){say('Bitte eine Bilddatei auswählen.',false);return}
   try{
-   faceImages[name]=await compressPhoto(file);
+   const compressed=await compressPhoto(file);
+   const loadedImage=new Image();
+   loadedImage.src=compressed;
+   await loadedImage.decode();
+   faceImages[name]=compressed;
+   faceImageObjects[name]=loadedImage;
    updatePreview(name);
    renderModel();
    say('Textur für '+name.toUpperCase()+' hinzugefügt und auf die passende 3D-Seite gelegt.');
@@ -306,6 +307,7 @@ document.querySelectorAll('[data-clear]').forEach(button=>{
  button.addEventListener('click',()=>{
   const name=button.dataset.clear;
   faceImages[name]=null;
+  faceImageObjects[name]=null;
   updatePreview(name);
   renderModel();
   say('Textur für '+name.toUpperCase()+' entfernt.');
