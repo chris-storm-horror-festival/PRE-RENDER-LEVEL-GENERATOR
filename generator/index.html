@@ -18,7 +18,7 @@ html{background:var(--bg);scroll-behavior:smooth}
 body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -10%,#1a2a4b 0%,#080d19 42%,#020306 78%);color:var(--txt);font:20px/1.2 'VT323',monospace}
 header{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 20px;background:rgba(3,4,8,.97);border-bottom:4px solid transparent;border-image:linear-gradient(90deg,var(--red) 0 25%,var(--yellow) 25% 50%,var(--green) 50% 75%,var(--blue) 75%) 1;box-shadow:0 7px 25px #000}
 .brand{display:flex;align-items:center;gap:13px;min-width:0}
-.brand-mark{width:48px;height:42px;display:grid;place-items:center;flex:none;background:#070b14;border:1px solid #536b94;box-shadow:3px 3px 0 #000;overflow:hidden;padding:2px}
+.brand-mark{width:48px;height:42px;display:grid;place-items:center;flex:none;background:transparent;border:0;box-shadow:none;overflow:visible;padding:0}
 .brand small{display:block;color:#a6badf;font:7px/1.8 'Press Start 2P',monospace;letter-spacing:.5px}
 .brand strong{display:block;color:#fff;font:9px/1.9 'Press Start 2P',monospace;white-space:normal}
 .header-tag{color:var(--yellow);font:7px/1.7 'Press Start 2P',monospace;border:1px solid #526b94;padding:8px 10px;white-space:nowrap}
@@ -70,8 +70,8 @@ button:hover{border-color:var(--yellow)}
  h1{font-size:14px}.lead{font-size:20px}.dialog-mark{letter-spacing:-4px}.dialog-actions{grid-template-columns:1fr}.continue{grid-column:auto}
 }
 
-.brand-mark{width:48px;height:42px;display:grid;place-items:center;flex:none;background:#070b14;border:1px solid #536b94;box-shadow:3px 3px 0 #000;overflow:hidden;padding:2px}
-.brand-mark img{width:100%;height:100%;object-fit:contain}
+.brand-mark{width:48px;height:42px;display:grid;place-items:center;flex:none;background:transparent;border:0;box-shadow:none;overflow:visible;padding:0}
+.brand-mark img{width:100%;height:100%;object-fit:contain;image-rendering:auto}
 .site-footer{display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 18px 34px;text-align:center;color:#8394b2;font:7px/2 'Press Start 2P',monospace}
 .site-footer img{display:block;width:min(420px,88vw);height:auto;max-height:300px;object-fit:contain;filter:drop-shadow(0 8px 18px #000b)}
 .site-footer p{margin:0;color:#8394b2;font:7px/2 'Press Start 2P',monospace}
@@ -98,7 +98,7 @@ button:hover{border-color:var(--yellow)}
 <body>
 <header>
  <div class="brand"><div class="brand-mark"><img src="./assets/psx-1-assets-generator-logo.png" alt="PSX 1 Assets Generator Logo"></div><div><small>BY KRISTIJAN.S · DEVELOPMENT SUITE</small><strong>PSX 1 ASSETS GENERATOR</strong></div></div>
- <span class="header-tag">V2 · BETA</span>
+ <span class="header-tag">ALPHA V.2.3</span>
 </header>
 <main>
  <div class="kicker">PLAYSTATION-STYLE ASSET WORKSHOP</div>
@@ -106,45 +106,45 @@ button:hover{border-color:var(--yellow)}
  <p class="lead">Ein gemeinsamer Werkzeugkasten für PS1-/PSX-Assets: Gebäude, Straßen, Oberflächen und Level-Bausteine. Wähle ein Studio und arbeite direkt im Browser – auf iPhone, iPad und Desktop.</p>
  <div class="section-head"><strong>GENERATOR AUSWÄHLEN</strong><span>Werkzeug wählen, um es zu starten</span></div>
  <div class="grid">
-  <a class="card featured" href="./low-building-studio.html?v=20">
-   <div class="card-top"><span class="number">01 · BUILDING</span><span class="status">NO API KEY</span></div>
+  <a class="card featured" href="https://chris-storm-horror-festival.github.io/Dead-Samurei/public/low-building-studio.html?v=22">
+   <div class="card-top"><span class="number">01 · ADVANCED BUILDING</span><span class="status">ALPHA V.22</span></div>
    <div class="icon">▦</div><h2>LOW BUILDING STUDIO</h2>
    <div class="desc">Gebäudefotos aus bis zu sechs Ansichten laden, die Frontkontur als Master-Geometrie erkennen und Front-, Seiten- und Rückseitentexturen auf das Modell legen. Mit Qualitätsstufen, Texturauflösung, Kantenregler und GLB-/JSON-Export.</div>
-   <div class="launch">BUILDING STUDIO STARTEN →</div>
+   <div class="launch">LOW BUILDING STUDIO ÖFFNEN →</div>
   </a>
-  <a class="card" href="https://chris-storm-horror-festival.github.io/Psx-Generation-/" target="_blank" rel="noopener">
-   <div class="card-top"><span class="number">02 · ROAD GENERATOR</span><span class="status">V2 · MAP + 3D</span></div>
-   <div class="icon">🛣️</div><h2>ROAD GENERATOR V2</h2>
+  <a class="card" href="https://chris-storm-horror-festival.github.io/Psx-Generation-/?v=2" target="_blank" rel="noopener">
+   <div class="card-top"><span class="number">02 · ROAD + TERRAIN</span><span class="status">ALPHA V.2</span></div>
+   <div class="icon">🛣️</div><h2>ROAD &amp; TERRAIN GENERATOR</h2>
    <div class="desc">Gebiet auf der Karte markieren, Straßendaten über OpenStreetMap importieren, 3D-Fahrbahnen erzeugen und Terrain, Wald- und Gebäude-Beta-Werkzeuge nutzen. Export als OBJ, JSON und PSX-Straßentextur.</div>
-   <div class="launch">ROAD GENERATOR V2 ÖFFNEN →</div>
+   <div class="launch">ROAD &amp; TERRAIN GENERATOR ÖFFNEN →</div>
   </a>
-  <a class="card" href="./building-lab.html?v=2.5">
-   <div class="card-top"><span class="number">03 · ADVANCED BUILDING</span><span class="status">MULTI-VIEW</span></div>
-   <div class="icon">⬡</div><h2>BUILDING LAB</h2>
+  <a class="card" href="./building-lab.html?v=3.3">
+   <div class="card-top"><span class="number">03 · MULTI-VIEW BUILDING</span><span class="status">ALPHA V.3.3</span></div>
+   <div class="icon">⬡</div><h2>ADVANCED BUILDING LAB</h2>
    <div class="desc">Erweiterter Multi-View-Gebäudegenerator mit Silhouetten- und Bauteilanalyse, Dach- und Fassadenwerkzeugen sowie OBJ-/GLB-Export.</div>
    <div class="launch">BUILDING LAB ÖFFNEN →</div>
   </a>
   <a class="card" href="./chatgpt-building-studio.html?v=2.1">
-   <div class="card-top"><span class="number">04 · AI BUILDING</span><span class="status">OPTIONAL API</span></div>
-   <div class="icon">✦</div><h2>CHATGPT BUILDING STUDIO</h2>
+   <div class="card-top"><span class="number">04 · AI BUILDING</span><span class="status">ALPHA V.2.1</span></div>
+   <div class="icon">✦</div><h2>AI BUILDING WORKSHOP</h2>
    <div class="desc">Gebäudefoto analysieren lassen und Dach, Fenster, Türen und weitere sichtbare Bauteile über einen Chat bearbeiten. Der gehostete KI-Modus benötigt eine gültige API-Verbindung.</div>
-   <div class="launch">AI BUILDING STUDIO ÖFFNEN →</div>
+   <div class="launch">AI BUILDING WORKSHOP ÖFFNEN →</div>
   </a>
   <a class="card" href="./pre-render-editor.html?v=2.0">
-   <div class="card-top"><span class="number">05 · LEVEL WORKSHOP</span><span class="status">PSX EDITOR</span></div>
-   <div class="icon">▧</div><h2>PSX PRE-RENDER LEVEL EDITOR</h2>
+   <div class="card-top"><span class="number">05 · PRE-RENDER WORKSHOP</span><span class="status">ALPHA V.2.0</span></div>
+   <div class="icon">▧</div><h2>PSX PRE-RENDER WORKSHOP</h2>
    <div class="desc">Der umfangreichere Editor für Szenen, 3D-Einzelobjekte, Texturen, Pre-Render-Arbeiten und exportierbare Level-Bausteine.</div>
-   <div class="launch">LEVEL EDITOR ÖFFNEN →</div>
+   <div class="launch">PRE-RENDER WORKSHOP ÖFFNEN →</div>
   </a>
  </div>
- <div class="note"><strong>WORKFLOW-TIPP:</strong> Gebäude im Low Building Studio erstellen, Straßen und Gelände mit Road Generator V2 anlegen und die exportierten Assets anschließend im PSX Pre-Render Level Editor zusammensetzen.</div>
+ <div class="note"><strong>WORKFLOW-TIPP:</strong> Gebäude im Low Building Studio erstellen, Straßen und Gelände im Road &amp; Terrain Generator anlegen und die exportierten Assets anschließend im PSX Pre-Render Workshop zusammensetzen.</div>
 </main>
-<footer class="site-footer"><img src="./assets/psx-1-assets-generator-logo.png" alt="PSX 1 Assets Generator by Kristijan.s – Version 2.2 Alpha Build"><p>PSX 1 ASSETS GENERATOR · BY KRISTIJAN.S · V2.2 ALPHA · 2026</p><p>INDEPENDENT FAN-MADE TOOL · NOT AFFILIATED WITH SONY</p></footer>
+<footer class="site-footer"><img src="./assets/psx-1-assets-generator-logo.png" alt="PSX 1 Assets Generator by Kristijan.s – Version 2.2 Alpha Build"><p>PSX 1 ASSETS GENERATOR · BY KRISTIJAN.S · ALPHA V.2.3 · 2026</p><p>INDEPENDENT FAN-MADE TOOL · NOT AFFILIATED WITH SONY</p></footer>
 
 <div class="boot-screen" id="bootScreen" role="status" aria-live="polite">
  <div class="boot-scanlines"></div>
  <div class="boot-content">
-  <div class="boot-top"><span>PSX SYSTEM BIOS</span><span>VER 2.2</span></div>
+  <div class="boot-top"><span>PSX SYSTEM BIOS</span><span>ALPHA V.2.3</span></div>
   <img class="boot-logo" src="./assets/psx-1-assets-generator-logo.png" alt="PSX 1 Assets Generator">
   <div class="boot-system">ASSET GENERATOR SYSTEM</div>
   <div class="boot-status" id="bootStatus">POWER ON SELF TEST...</div>
@@ -163,7 +163,7 @@ button:hover{border-color:var(--yellow)}
    <h2 id="welcomeTitle">Willkommen im PSX Asset Workshop!</h2>
    <p>Schön, dass du da bist. Der PSX 1 Assets Generator ist eine Sammlung von Browser-Werkzeugen, mit denen du Gebäude, Straßen, Texturen und weitere 3D-Bausteine im Stil der ersten PlayStation erstellen kannst.</p>
    <p>Wähle im Menü den Building Generator, den Road Generator V2 oder den Level Editor. Die Werkzeuge sind für Desktop und mobile Geräte ausgelegt. Einige Funktionen sind experimentell oder benötigen eine externe Verbindung.</p>
-   <div class="dialog-meta"><span>CREATOR<b>KRISTIJAN.S</b></span><span>VERSION<b>V2 · BETA</b></span><span>YEAR<b>2026</b></span></div>
+   <div class="dialog-meta"><span>CREATOR<b>KRISTIJAN.S</b></span><span>VERSION<b>ALPHA V.2.3</b></span><span>YEAR<b>2026</b></span></div>
    <div class="dialog-actions">
     <button class="continue" id="continueButton">START / WEITER <span>▶</span></button>
     <button id="creditsButton">CREDITS ANZEIGEN</button>
@@ -182,6 +182,86 @@ button:hover{border-color:var(--yellow)}
 </div>
 <script>
 (()=>{
+  // Clean shared logo transparency once for boot screen, header, footer and site icons.
+  function sanitizeGeneratorLogo(){
+   const logoImages=[...document.querySelectorAll('img[src*="psx-1-assets-generator-logo.png"]')];
+   if(!logoImages.length)return;
+   const source=logoImages.find(img=>img.complete&&img.naturalWidth)||logoImages[0];
+   const clean=()=>{
+    if(!source.naturalWidth||!source.naturalHeight)return;
+    try{
+     const canvas=document.createElement('canvas');
+     canvas.width=source.naturalWidth;canvas.height=source.naturalHeight;
+     const ctx=canvas.getContext('2d',{willReadFrequently:true});
+     ctx.drawImage(source,0,0);
+     const image=ctx.getImageData(0,0,canvas.width,canvas.height);
+     const pixels=image.data,w=canvas.width,h=canvas.height,total=w*h;
+     const border=[],hist=new Map();
+     const addBorder=(x,y)=>{
+      const p=y*w+x,i=p*4,a=pixels[i+3];border.push(p);
+      if(a>24){
+       const r=Math.round(pixels[i]/16)*16,g=Math.round(pixels[i+1]/16)*16,b=Math.round(pixels[i+2]/16)*16;
+       const key=r+','+g+','+b,entry=hist.get(key)||{r:0,g:0,b:0,n:0};
+       entry.r+=pixels[i];entry.g+=pixels[i+1];entry.b+=pixels[i+2];entry.n++;hist.set(key,entry);
+      }
+     };
+     for(let x=0;x<w;x++){addBorder(x,0);if(h>1)addBorder(x,h-1);}
+     for(let y=1;y<h-1;y++){addBorder(0,y);if(w>1)addBorder(w-1,y);}
+     const transparentBorder=border.filter(p=>pixels[p*4+3]<16).length;
+     let bg=null,tolerance=0;
+     if(transparentBorder<border.length*.6){
+      let best=null;for(const entry of hist.values())if(!best||entry.n>best.n)best=entry;
+      if(best&&best.n>border.length*.12){
+       bg={r:best.r/best.n,g:best.g/best.n,b:best.b/best.n};
+       tolerance=(bg.r+bg.g+bg.b)/3<55?30:22;
+      }
+     }
+     const seen=new Uint8Array(total),queue=new Int32Array(total);
+     let head=0,tail=0;
+     const isBackground=p=>{
+      const i=p*4,a=pixels[i+3];if(a<16)return true;if(!bg)return false;
+      const dr=pixels[i]-bg.r,dg=pixels[i+1]-bg.g,db=pixels[i+2]-bg.b;
+      return Math.sqrt(dr*dr+dg*dg+db*db)<=tolerance;
+     };
+     const seed=p=>{if(!seen[p]&&isBackground(p)){seen[p]=1;queue[tail++]=p;}};
+     for(let x=0;x<w;x++){seed(x);seed((h-1)*w+x);}
+     for(let y=1;y<h-1;y++){seed(y*w);seed(y*w+w-1);}
+     while(head<tail){
+      const p=queue[head++],x=p%w,y=(p/w)|0;
+      if(x>0)seed(p-1);if(x<w-1)seed(p+1);if(y>0)seed(p-w);if(y<h-1)seed(p+w);
+      if(x>0&&y>0)seed(p-w-1);if(x<w-1&&y>0)seed(p-w+1);
+      if(x>0&&y<h-1)seed(p+w-1);if(x<w-1&&y<h-1)seed(p+w+1);
+     }
+     for(let p=0;p<total;p++){
+      if(seen[p]||pixels[p*4+3]<12){const i=p*4;pixels[i]=0;pixels[i+1]=0;pixels[i+2]=0;pixels[i+3]=0;}
+     }
+     // Remove only isolated single-pixel specks while preserving detached logo details.
+     const componentSeen=new Uint8Array(total),componentQueue=new Int32Array(total);
+     for(let p=0;p<total;p++){
+      if(componentSeen[p]||pixels[p*4+3]<96)continue;
+      let qh=0,qt=0;componentQueue[qt++]=p;componentSeen[p]=1;
+      while(qh<qt){
+       const q=componentQueue[qh++],x=q%w,y=(q/w)|0;
+       for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+        if(!dx&&!dy)continue;
+        const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=w||ny>=h)continue;
+        const n=ny*w+nx;if(!componentSeen[n]&&pixels[n*4+3]>=96){componentSeen[n]=1;componentQueue[qt++]=n;}
+       }
+      }
+      if(qt===1){const i=componentQueue[0]*4;pixels[i]=0;pixels[i+1]=0;pixels[i+2]=0;pixels[i+3]=0;}
+     }
+     ctx.putImageData(image,0,0);
+     const cleaned=canvas.toDataURL('image/png');
+     logoImages.forEach(img=>{img.src=cleaned;});
+     document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]').forEach(link=>{link.href=cleaned;});
+     document.documentElement.dataset.logoSanitized='true';
+    }catch(error){console.warn('Logo transparency cleanup skipped:',error);}
+   };
+   if(source.complete&&source.naturalWidth)clean();
+   else source.addEventListener('load',clean,{once:true});
+  }
+  sanitizeGeneratorLogo();
+
  const overlay=document.getElementById('welcomeOverlay');
  const key='psx1-assets-generator-v2-welcome';
  const credits=document.getElementById('creditsPanel');
