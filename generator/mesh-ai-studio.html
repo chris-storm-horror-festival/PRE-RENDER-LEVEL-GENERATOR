@@ -200,9 +200,13 @@ $('saveApiBtn').addEventListener('click',()=>{
  localStorage.setItem('secretTalesMeshyProxyUrl',v);localStorage.setItem('secretTalesMeshyAccessCode',$('accessCode').value);$('apiUrl').value=v;$('apiStatus').textContent=v?'Proxy-URL und Zugangscode lokal gespeichert.':'Proxy-URL entfernt.';
 });
 $('testApiBtn').addEventListener('click',async()=>{
- $('apiStatus').textContent='Prüfe Verbindung …';
- try{const r=await api('/health');$('apiStatus').textContent=r.configured?'Proxy erreichbar · Meshy-Key ist serverseitig hinterlegt.':'Proxy erreichbar, aber MESHY_API_KEY fehlt.'}
- catch(e){$('apiStatus').textContent=e.message}
+ $('apiStatus').textContent='Prüfe Railway-Proxy und Meshy-API-Key …';
+ try{
+  const health=await api('/health');
+  if(!health.configured){$('apiStatus').textContent='Railway erreichbar, aber kein Meshy-Key hinterlegt.';return}
+  const balance=await api('/verify-key');
+  $('apiStatus').textContent='Meshy-Key gültig · API erreichbar · Guthaben: '+(Number.isFinite(Number(balance.balance))?Number(balance.balance).toLocaleString('de-DE')+' Credits':'bestätigt');
+ }catch(e){$('apiStatus').textContent=e.message}
 });
 
 function fitModel(root){
