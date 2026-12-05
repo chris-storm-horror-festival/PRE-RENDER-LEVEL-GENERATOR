@@ -652,6 +652,20 @@ function textureFor(name){
  texture.needsUpdate=true;
  return texture;
 }
+function getFrontSideEdgeHeight(frontInfo,side){
+ const points=frontInfo.world;
+ if(!points||points.length<3)return frontInfo.planeHeight;
+ const xs=points.map(p=>p[0]);
+ const edgeX=side==='left'?Math.min(...xs):Math.max(...xs);
+ const epsilon=Math.max(.015,frontInfo.planeWidth*.012);
+ const edgePoints=points.filter(p=>Math.abs(p[0]-edgeX)<=epsilon);
+ if(!edgePoints.length)return frontInfo.planeHeight;
+ // The highest point at the outermost front edge is the eave/side-wall
+ // junction. The ridge peak is intentionally not used to inflate the side.
+ const edgeTop=Math.max(...edgePoints.map(p=>p[1]));
+ const edgeBottom=Math.min(...points.map(p=>p[1]));
+ return Math.max(.05,Math.min(frontInfo.planeHeight,edgeTop-edgeBottom));
+}
 function createTexturedShapeMesh(info,name,position,rotation,mirrorU=false){
  if(!info||!faceData[name])return null;
  const geometry=new THREE.ShapeGeometry(info.shape);
@@ -727,11 +741,16 @@ function createFacadeShellModel(){
 
  // Side photos become two flat textured side planes; if no photo exists,
  // the thin extruded contour remains visible as a neutral low-poly side.
- const leftInfo=createMaskShapeInfo('left',depth,height);
- const left=leftInfo&&faceData.left?createTexturedShapeMesh(leftInfo,'left',{x:-width/2-.002},{y:-Math.PI/2}):null;
+ // Side elevations share the exact front ground datum and are scaled
+ // to the front silhouette's left/right eave height. This prevents a side
+ // photo from extending above the facade edge or appearing suspended.
+ const leftEdgeHeight=getFrontSideEdgeHeight(frontInfo,'left');
+ const rightEdgeHeight=getFrontSideEdgeHeight(frontInfo,'right');
+ const leftInfo=createMaskShapeInfo('left',depth,leftEdgeHeight);
+ const left=leftInfo&&faceData.left?createTexturedShapeMesh(leftInfo,'left',{x:-width/2-.001,y:0},{y:-Math.PI/2}):null;
  if(left)group.add(left);
- const rightInfo=createMaskShapeInfo('right',depth,height);
- const right=rightInfo&&faceData.right?createTexturedShapeMesh(rightInfo,'right',{x:width/2+.002},{y:Math.PI/2}):null;
+ const rightInfo=createMaskShapeInfo('right',depth,rightEdgeHeight);
+ const right=rightInfo&&faceData.right?createTexturedShapeMesh(rightInfo,'right',{x:width/2+.001,y:0},{y:Math.PI/2}):null;
  if(right)group.add(right);
 
  // An optional top image becomes a separate roof cap. The front silhouette
