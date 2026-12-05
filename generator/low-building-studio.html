@@ -274,7 +274,7 @@ async function makeSquareWebP(file){
   const squareImage=new Image();
   await new Promise((resolve,reject)=>{
    squareImage.onload=resolve;
-   squareImage.onerror=()=>reject(new Error('Die vorbereitete 528 × 528 Textur konnte nicht gelesen werden.'));
+   squareImage.onerror=()=>reject(new Error('Die vorbereitete '+TEXTURE_SIZE+' × '+TEXTURE_SIZE+' Textur konnte nicht gelesen werden.'));
    squareImage.src=result;
   });
   return {dataUrl:result,image:squareImage,width:TEXTURE_SIZE,height:TEXTURE_SIZE,format,extension};
@@ -352,7 +352,7 @@ async function loadFace(name,file){
   setFacePreview(name);countFaces();
   generated=false;$('modelState').textContent='Bilder aktualisiert – neu generieren';
   $('glbBtn').disabled=true;$('jsonBtn').disabled=true;$('rebuildBtn').disabled=true;
-  say(name.toUpperCase()+': Bild geladen · 528 × 528 '+(data.format==='image/webp'?'WebP':'JPG-Fallback')+'-Textur vorbereitet.','good');
+  say(name.toUpperCase()+': Bild geladen · '+TEXTURE_SIZE+' × '+TEXTURE_SIZE+' '+(data.format==='image/webp'?'WebP':'JPG-Fallback')+'-Textur vorbereitet.','good');
  }catch(error){console.error('Bild-Upload fehlgeschlagen:',error);say(name.toUpperCase()+': '+(error?.message||'Bild konnte nicht verarbeitet werden.'),'error');}
 }
 for(const name of faceNames){
