@@ -134,7 +134,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
      <input id="tolerance" type="range" min="12" max="120" step="2" value="48">
      <div class="action-row"><button id="analyzeBtn" class="primary" disabled>✦ FORM ERKENNEN & 3D GENERIEREN</button></div>
      <div class="action-row"><button id="webpZipBtn" disabled>↓ TEXTUREN ALS ZIP EXPORTIEREN</button><button id="resetBtn">ZURÜCKSETZEN</button></div>
-     <div class="hint" style="margin-top:7px">Die erkannte Außenkontur wird vereinfacht und als dünne Flächenhülle extrudiert. Dachschrägen, Giebel und Ecken folgen den Konturkanten; Frontfenster und Werbung bleiben in der Textur.</div>
+     <div class="hint" style="margin-top:7px">Die Kontur wird kantenbewusst vereinfacht: kleine Pixel-Ausfransungen verschwinden, echte Gebäudeecken und Dachspitzen bleiben erhalten. Front-, Seiten- und Dachflächen sitzen mit minimalem Versatz direkt an der Außenhülle.</div>
     </div>
     <div id="status" class="status">Bereit. Für die Formerkennung wird mindestens eine Frontansicht benötigt.</div>
     <div class="stats">
@@ -601,15 +601,27 @@ function simplifyClosedContour(points,maxPoints){
  }
  const halfA=points.slice(0,split+1);
  const halfB=points.slice(split).concat([points[0]]);
- let tolerance=.65,result=points;
- for(let pass=0;pass<14;pass++){
+ // Remove pixel-level contour chatter before enforcing the selected
+ // point budget. Higher source resolutions get a proportionally larger
+ // sub-pixel tolerance, while strong roof peaks and building corners remain
+ // because Ramer-Douglas-Peucker retains points far from the local chord.
+ let tolerance=Math.max(.85,ANALYSIS/400),result=points;
+ for(let pass=0;pass<18;pass++){
   const a=simplifyOpenContour(halfA,tolerance);
   const b=simplifyOpenContour(halfB,tolerance);
   result=a.slice(0,-1).concat(b.slice(0,-1));
   if(result.length<=maxPoints)break;
-  tolerance*=1.35;
+  tolerance*=1.25;
  }
- return result.length>=3?result:points.slice(0,Math.max(3,Math.min(points.length,maxPoints)));
+ // Drop duplicate and near-duplicate vertices, but never collapse a contour
+ // below three corners. This prevents tiny sliver faces along roof edges.
+ const cleaned=[];
+ for(const point of result){
+  const last=cleaned[cleaned.length-1];
+  if(!last||Math.hypot(point[0]-last[0],point[1]-last[1])>=.7)cleaned.push(point);
+ }
+ if(cleaned.length>2&&Math.hypot(cleaned[0][0]-cleaned[cleaned.length-1][0],cleaned[0][1]-cleaned[cleaned.length-1][1])<.7)cleaned.pop();
+ return cleaned.length>=3?cleaned:(result.length>=3?result:points.slice(0,Math.max(3,Math.min(points.length,maxPoints))));
 }
 function createMaskShapeInfo(name,planeWidth,planeHeight){
  const data=faceData[name];if(!data||!data.maskValid)return null;
@@ -706,26 +718,26 @@ function createFacadeShellModel(){
  const group=new THREE.Group();group.name='Secret_Tales_Lightweight_Facade_Shell';
  group.add(createContourShell(frontInfo,depth));
 
- const front=createTexturedShapeMesh(frontInfo,'front',{z:depth/2+.012},{});
+ const front=createTexturedShapeMesh(frontInfo,'front',{z:depth/2+.002},{});
  if(front)group.add(front);
  const backName=faceData.back&&faceData.back.maskValid?'back':'front';
  const backInfo=backName==='front'?frontInfo:createMaskShapeInfo('back',width,height);
- const back=createTexturedShapeMesh(backInfo,backName,{z:-depth/2-.012},{y:Math.PI},backName==='front');
+ const back=createTexturedShapeMesh(backInfo,backName,{z:-depth/2-.002},{y:Math.PI},backName==='front');
  if(back)group.add(back);
 
  // Side photos become two flat textured side planes; if no photo exists,
  // the thin extruded contour remains visible as a neutral low-poly side.
  const leftInfo=createMaskShapeInfo('left',depth,height);
- const left=leftInfo&&faceData.left?createTexturedShapeMesh(leftInfo,'left',{x:-width/2-.012},{y:-Math.PI/2}):null;
+ const left=leftInfo&&faceData.left?createTexturedShapeMesh(leftInfo,'left',{x:-width/2-.002},{y:-Math.PI/2}):null;
  if(left)group.add(left);
  const rightInfo=createMaskShapeInfo('right',depth,height);
- const right=rightInfo&&faceData.right?createTexturedShapeMesh(rightInfo,'right',{x:width/2+.012},{y:Math.PI/2}):null;
+ const right=rightInfo&&faceData.right?createTexturedShapeMesh(rightInfo,'right',{x:width/2+.002},{y:Math.PI/2}):null;
  if(right)group.add(right);
 
  // An optional top image becomes a separate roof cap. The front silhouette
  // extrusion already creates the gable/ridge slopes between front and back.
  const topInfo=createMaskShapeInfo('top',width,depth);
- const roof=topInfo&&faceData.top?createTexturedShapeMesh(topInfo,'top',{y:height+.012},{x:-Math.PI/2}):null;
+ const roof=topInfo&&faceData.top?createTexturedShapeMesh(topInfo,'top',{y:height+.002},{x:-Math.PI/2}):null;
  if(roof)group.add(roof);
 
  modelGroup=group;scene.add(group);
