@@ -33,8 +33,8 @@ h1{font-size:clamp(21px,3vw,30px);line-height:1.15;margin:0 0 5px}
 .face-card{border:1px solid #3c4a3e;border-radius:6px;background:#111914;padding:7px;min-width:0}
 .face-top{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
 .face-top strong{font-size:10px}.face-top small{color:#91a18f;font-size:8px}
-.face-preview{height:110px;background:repeating-conic-gradient(#1b251e 0% 25%,#131a15 0% 50%) 50%/14px 14px;border:1px dashed #475647;border-radius:4px;display:grid;place-items:center;overflow:hidden;cursor:crosshair}
-.face-preview img{width:100%;height:100%;object-fit:contain;display:none}
+.face-preview{position:relative;height:110px;background:repeating-conic-gradient(#1b251e 0% 25%,#131a15 0% 50%) 50%/14px 14px;border:1px dashed #475647;border-radius:4px;display:grid;place-items:center;overflow:hidden;cursor:crosshair}
+.face-preview img,.face-preview canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:auto;height:100%;max-width:100%;object-fit:contain;display:none}.face-preview canvas{pointer-events:none}
 .face-preview span{color:#819187;font-size:9px;text-align:center;padding:8px}
 .face-actions{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px}
 .face-actions input{display:none}
@@ -64,7 +64,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
 </header>
 <main>
  <section class="intro">
-  <div><h1>Form erkennen → Low-Poly-Gebäude erzeugen</h1><p>Die Silhouette jedes Fotos wird automatisch erkannt. Aus Front, Rückseite, links, rechts, Dach und Boden wird ein blockiges 3D-Modell aufgebaut. Alle Fotos werden auf exakt 528 × 528 Pixel als WebP vereinheitlicht.</p></div>
+  <div><h1>Silhouetten erkennen → 3D-Form aufbauen</h1><p>Die Kontur wird in allen sechs Ansichten sichtbar markiert. Front, Rückseite, Seiten, Dach und Boden werden zu einem gemeinsamen 3D-Volumen kombiniert. Bei nur einem Frontfoto entsteht ein bewusst flaches Modell mit leichter Tiefe. Alle Fotos werden auf exakt 528 × 528 Pixel als WebP vereinheitlicht.</p></div>
   <div class="pill">SILHOUETTEN-ERKENNUNG · 528 × 528 WEBP</div>
  </section>
  <div class="layout">
@@ -75,32 +75,32 @@ input[type=range]{width:100%;accent-color:var(--green)}
     <div class="face-grid">
      <div class="face-card" data-face="front">
       <div class="face-top"><strong>FRONT</strong><small>Vorne · +Z</small></div>
-      <div class="face-preview" id="previewBox-front"><img id="preview-front" alt="Fronttextur"><span id="empty-front">Frontfoto wählen</span></div>
+      <div class="face-preview" id="previewBox-front"><img id="preview-front" alt="Fronttextur"><span id="empty-front">Frontfoto wählen</span><canvas id="mask-preview-front" aria-hidden="true"></canvas></div>
       <div class="face-actions"><label class="upload-button" for="file-front">＋ FOTO WÄHLEN</label><input id="file-front" type="file" accept="image/*"><button data-pick="front">HINTERGRUND</button></div><div class="face-state" id="state-front">Noch kein Bild</div>
      </div>
      <div class="face-card" data-face="back">
       <div class="face-top"><strong>RÜCKSEITE</strong><small>Hinten · −Z</small></div>
-      <div class="face-preview" id="previewBox-back"><img id="preview-back" alt="Rückseitentextur"><span id="empty-back">Rückfoto wählen</span></div>
+      <div class="face-preview" id="previewBox-back"><img id="preview-back" alt="Rückseitentextur"><span id="empty-back">Rückfoto wählen</span><canvas id="mask-preview-back" aria-hidden="true"></canvas></div>
       <div class="face-actions"><label class="upload-button" for="file-back">＋ FOTO WÄHLEN</label><input id="file-back" type="file" accept="image/*"><button data-pick="back">HINTERGRUND</button></div><div class="face-state" id="state-back">Noch kein Bild</div>
      </div>
      <div class="face-card" data-face="left">
       <div class="face-top"><strong>LINKE SEITE</strong><small>Links · −X</small></div>
-      <div class="face-preview" id="previewBox-left"><img id="preview-left" alt="Linke Seitentextur"><span id="empty-left">Linkes Foto wählen</span></div>
+      <div class="face-preview" id="previewBox-left"><img id="preview-left" alt="Linke Seitentextur"><span id="empty-left">Linkes Foto wählen</span><canvas id="mask-preview-left" aria-hidden="true"></canvas></div>
       <div class="face-actions"><label class="upload-button" for="file-left">＋ FOTO WÄHLEN</label><input id="file-left" type="file" accept="image/*"><button data-pick="left">HINTERGRUND</button></div><div class="face-state" id="state-left">Noch kein Bild</div>
      </div>
      <div class="face-card" data-face="right">
       <div class="face-top"><strong>RECHTE SEITE</strong><small>Rechts · +X</small></div>
-      <div class="face-preview" id="previewBox-right"><img id="preview-right" alt="Rechte Seitentextur"><span id="empty-right">Rechtes Foto wählen</span></div>
+      <div class="face-preview" id="previewBox-right"><img id="preview-right" alt="Rechte Seitentextur"><span id="empty-right">Rechtes Foto wählen</span><canvas id="mask-preview-right" aria-hidden="true"></canvas></div>
       <div class="face-actions"><label class="upload-button" for="file-right">＋ FOTO WÄHLEN</label><input id="file-right" type="file" accept="image/*"><button data-pick="right">HINTERGRUND</button></div><div class="face-state" id="state-right">Noch kein Bild</div>
      </div>
      <div class="face-card" data-face="top">
       <div class="face-top"><strong>DACH / OBEN</strong><small>Oben · +Y</small></div>
-      <div class="face-preview" id="previewBox-top"><img id="preview-top" alt="Dachtextur"><span id="empty-top">Dachfoto wählen</span></div>
+      <div class="face-preview" id="previewBox-top"><img id="preview-top" alt="Dachtextur"><span id="empty-top">Dachfoto wählen</span><canvas id="mask-preview-top" aria-hidden="true"></canvas></div>
       <div class="face-actions"><label class="upload-button" for="file-top">＋ FOTO WÄHLEN</label><input id="file-top" type="file" accept="image/*"><button data-pick="top">HINTERGRUND</button></div><div class="face-state" id="state-top">Noch kein Bild</div>
      </div>
      <div class="face-card" data-face="bottom">
       <div class="face-top"><strong>BODEN / UNTEN</strong><small>Unten · −Y</small></div>
-      <div class="face-preview" id="previewBox-bottom"><img id="preview-bottom" alt="Bodentextur"><span id="empty-bottom">Bodenfoto wählen</span></div>
+      <div class="face-preview" id="previewBox-bottom"><img id="preview-bottom" alt="Bodentextur"><span id="empty-bottom">Bodenfoto wählen</span><canvas id="mask-preview-bottom" aria-hidden="true"></canvas></div>
       <div class="face-actions"><label class="upload-button" for="file-bottom">＋ FOTO WÄHLEN</label><input id="file-bottom" type="file" accept="image/*"><button data-pick="bottom">HINTERGRUND</button></div><div class="face-state" id="state-bottom">Noch kein Bild</div>
      </div>
     </div>
@@ -109,7 +109,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
      <input id="tolerance" type="range" min="12" max="120" step="2" value="48">
      <div class="action-row"><button id="analyzeBtn" class="primary" disabled>✦ FORM ERKENNEN & 3D GENERIEREN</button></div>
      <div class="action-row"><button id="webpZipBtn" disabled>↓ ALLE 528×528 WEBP-TEXTUREN</button><button id="resetBtn">ZURÜCKSETZEN</button></div>
-     <div class="hint" style="margin-top:7px">Der Generator schneidet den Hintergrund rechnerisch aus und kombiniert die erkannten Silhouetten zu einem 3D-Volumen aus kleinen Low-Poly-Flächen.</div>
+     <div class="hint" style="margin-top:7px">Die grüne Kontur zeigt die erkannte Silhouette. Gültige Ansichten werden als Visual Hull zu einem 32 × 32 × 32 Low-Poly-Volumen kombiniert; die voreingestellte Tiefe bleibt bewusst dezent.</div>
     </div>
     <div id="status" class="status">Bereit. Für die Formerkennung wird mindestens eine Frontansicht benötigt.</div>
     <div class="stats">
@@ -128,12 +128,12 @@ input[type=range]{width:100%;accent-color:var(--green)}
     <div class="stats" style="margin-top:8px">
      <div class="stat"><small>Breite</small><b id="widthOut">8,0 m</b></div>
      <div class="stat"><small>Höhe</small><b id="heightOut">6,0 m</b></div>
-     <div class="stat"><small>Tiefe</small><b id="depthOut">5,0 m</b></div>
+     <div class="stat"><small>Tiefe</small><b id="depthOut">1,8 m</b></div>
     </div>
     <div class="controls">
      <div class="field"><label for="width">Gebäudebreite</label><output id="widthVal">8,0 m</output></div><input id="width" type="range" min="2" max="30" step=".5" value="8">
      <div class="field"><label for="height">Gebäudehöhe</label><output id="heightVal">6,0 m</output></div><input id="height" type="range" min="2" max="24" step=".5" value="6">
-     <div class="field"><label for="depth">Gebäudetiefe</label><output id="depthVal">5,0 m</output></div><input id="depth" type="range" min="1" max="24" step=".5" value="5">
+     <div class="field"><label for="depth">Gebäudetiefe</label><output id="depthVal">1,8 m</output></div><input id="depth" type="range" min=".8" max="12" step=".2" value="1.8">
      <div class="action-row"><button id="rebuildBtn" disabled>FORM MIT NEUEN MASSEN BAUEN</button><button id="homeBtn">ANSICHT ZURÜCKSETZEN</button></div>
     </div>
     <div class="action-row"><button id="glbBtn" class="primary" disabled>↓ GLB EXPORTIEREN</button><button id="jsonBtn" disabled>JSON EXPORTIEREN</button></div>
@@ -151,8 +151,8 @@ import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 const $=id=>document.getElementById(id);
 const faceNames=['front','back','left','right','top','bottom'];
 const faceData=Object.fromEntries(faceNames.map(name=>[name,null]));
-const ANALYSIS=96;
-const GRID=24;
+const ANALYSIS=128;
+const GRID=32;
 let pickFace=null;
 let occupancy=null;
 let voxelCount=0;
@@ -203,12 +203,26 @@ function makeSquareWebP(file){
  });
 }
 function setFacePreview(name){
- const data=faceData[name],preview=$('preview-'+name),empty=$('empty-'+name),state=$('state-'+name);
+ const data=faceData[name],preview=$('preview-'+name),empty=$('empty-'+name),state=$('state-'+name),overlay=$('mask-preview-'+name);
  if(data){
   preview.src=data.dataUrl;preview.style.display='block';empty.style.display='none';
-  state.textContent=(data.maskValid?'Form erkannt':'Form nicht sicher erkannt')+' · 528 × 528 WebP';
+  state.textContent=(data.maskValid?'Silhouette erkannt':'Form nicht sicher erkannt')+' · 528 × 528 WebP';
+  if(data.maskValid&&data.mask){
+   overlay.width=ANALYSIS;overlay.height=ANALYSIS;
+   const ctx=overlay.getContext('2d');
+   const pixels=ctx.createImageData(ANALYSIS,ANALYSIS);
+   for(let y=0;y<ANALYSIS;y++)for(let x=0;x<ANALYSIS;x++){
+    const i=y*ANALYSIS+x;if(!data.mask[i])continue;
+    const edge=x===0||y===0||x===ANALYSIS-1||y===ANALYSIS-1||
+      !data.mask[i-1]||!data.mask[i+1]||!data.mask[i-ANALYSIS]||!data.mask[i+ANALYSIS];
+    const p=i*4;
+    pixels.data[p]=edge?225:164;pixels.data[p+1]=edge?250:209;
+    pixels.data[p+2]=edge?190:110;pixels.data[p+3]=edge?235:48;
+   }
+   ctx.putImageData(pixels,0,0);overlay.style.display='block';
+  }else{overlay.style.display='none';}
  }else{
-  preview.removeAttribute('src');preview.style.display='none';empty.style.display='block';state.textContent='Noch kein Bild';
+  preview.removeAttribute('src');preview.style.display='none';overlay.style.display='none';empty.style.display='block';state.textContent='Noch kein Bild';
  }
 }
 async function loadFace(name,file){
@@ -496,7 +510,7 @@ $('glbBtn').addEventListener('click',()=>{
 $('jsonBtn').addEventListener('click',()=>{
  if(!occupancy)return;
  const payload={
-  generator:'Secret Tales Low Building Studio',version:2,
+  generator:'Secret Tales Low Building Studio',version:3,
   dimensions:{width:Number($('width').value),height:Number($('height').value),depth:Number($('depth').value)},
   voxelResolution:{x:GRID,y:GRID,z:GRID},occupancy:Array.from(occupancy),
   imageFormat:'image/webp',textureSize:{width:528,height:528},
