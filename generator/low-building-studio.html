@@ -105,7 +105,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
      </div>
     </div>
     <div class="controls">
-     <div class="field"><label for="qualityPreset">REKONSTRUKTIONS-QUALITÄT</label><output id="qualitySummary">Mittel · 256 px / 96³ / 160 Segmente</output></div>
+     <div class="field"><label for="qualityPreset">REKONSTRUKTIONS-QUALITÄT</label><output id="qualitySummary">Mittel · 256 px / max. 160 Konturpunkte</output></div>
      <select id="qualityPreset" style="width:100%;min-height:42px;background:#172019;color:#e7eee8;border:1px solid #53634f;border-radius:6px;padding:8px;font:700 11px system-ui">
       <option value="superSlow">Super Slow</option>
       <option value="verySlow">Very Slow</option>
@@ -134,7 +134,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
      <input id="tolerance" type="range" min="12" max="120" step="2" value="48">
      <div class="action-row"><button id="analyzeBtn" class="primary" disabled>✦ FORM ERKENNEN & 3D GENERIEREN</button></div>
      <div class="action-row"><button id="webpZipBtn" disabled>↓ TEXTUREN ALS ZIP EXPORTIEREN</button><button id="resetBtn">ZURÜCKSETZEN</button></div>
-     <div class="hint" style="margin-top:7px">Die grüne Kontur wird als geschlossene Polygonlinie vereinfacht. Daraus entstehen Front-/Rückflächen und schmale Seitenwände. Dachschrägen und Giebel folgen den erkannten Konturkanten; Frontfenster und Werbung bleiben in der Textur.</div>
+     <div class="hint" style="margin-top:7px">Die erkannte Außenkontur wird vereinfacht und als dünne Flächenhülle extrudiert. Dachschrägen, Giebel und Ecken folgen den Konturkanten; Frontfenster und Werbung bleiben in der Textur.</div>
     </div>
     <div id="status" class="status">Bereit. Für die Formerkennung wird mindestens eine Frontansicht benötigt.</div>
     <div class="stats">
@@ -181,8 +181,6 @@ let MAX_CONTOUR_POINTS=160;
 let TEXTURE_SIZE=528;
 let currentQuality='medium';
 let pickFace=null;
-let occupancy=null;
-let voxelCount=0;
 let generated=false;
 let modelGroup=null;
 
@@ -202,19 +200,19 @@ new ResizeObserver(resize).observe(renderer.domElement);resize();
 (function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)})();
 
 const QUALITY_PRESETS={
- superSlow:{label:'Super Slow',analysis:96,grid:24,segments:32,relief:.012,flat:true,hint:'Gesamte Rekonstruktion: minimale Kontur-, Voxel- und Reliefdetails.'},
- verySlow:{label:'Very Slow',analysis:128,grid:32,segments:48,relief:.018,flat:true,hint:'Sehr leichte Geometrie und dezentes Oberflächenrelief.'},
- low:{label:'Low',analysis:160,grid:48,segments:64,relief:.025,flat:true,hint:'Einfache Low-Poly-Geometrie und reduzierte Oberflächendetails.'},
- medium:{label:'Mittel',analysis:256,grid:96,segments:160,relief:.045,flat:true,hint:'Bisherige Basisqualität: 256er Kontur, 96³ Voxel, 160er Fassaden-Relief.'},
- superMedium:{label:'Super Mittel',analysis:288,grid:104,segments:176,relief:.055,flat:false,hint:'Mehr Geometrie, weichere Flächen und stärkeres Relief.'},
- high:{label:'High',analysis:320,grid:112,segments:192,relief:.065,flat:false,hint:'Hohe Kontur-, Volumen- und Oberflächenauflösung.'},
- veryHigh:{label:'Very High',analysis:352,grid:116,segments:208,relief:.075,flat:false,hint:'Feinere Silhouette, mehr Voxel und detaillierteres Fassadenrelief.'},
- ultraHigh:{label:'Ultra High',analysis:384,grid:120,segments:224,relief:.085,flat:false,hint:'Sehr hohe Geometrie- und Reliefqualität.'},
- extreme:{label:'Extrem',analysis:416,grid:124,segments:240,relief:.095,flat:false,hint:'Extrem hohe Kontur- und Modellauflösung.'},
- superExtreme:{label:'Super Extrem',analysis:448,grid:128,segments:256,relief:.105,flat:false,hint:'Sehr hohe Detaildichte und geglättete Flächennormalen.'},
- max:{label:'Max',analysis:480,grid:128,segments:288,relief:.115,flat:false,hint:'Maximale Modellauflösung und starkes geometrisches Relief.'},
- realistic:{label:'Realistisch',analysis:512,grid:128,segments:320,relief:.125,flat:false,hint:'Maximale Konturabtastung und fein verformte Fassadenoberfläche.'},
- ultraRealistic:{label:'Ultra Realistisch',analysis:512,grid:128,segments:384,relief:.14,flat:false,hint:'Höchste Geometrie- und Reliefstufe; keine echte Photogrammetrie.'}
+ superSlow:{label:'Super Slow',analysis:96,segments:32,flat:true,hint:'Sehr grobe, besonders leichte Kontur und Flächengeometrie.'},
+ verySlow:{label:'Very Slow',analysis:128,segments:48,flat:true,hint:'Leichte Kontur und einfache extrudierte Außenflächen.'},
+ low:{label:'Low',analysis:160,segments:64,flat:true,hint:'Low-Poly-Kontur mit flachen Fassadentexturen.'},
+ medium:{label:'Mittel',analysis:256,segments:160,flat:true,hint:'Basisqualität: 256er Konturerkennung und bis zu 160 Außenkanten.'},
+ superMedium:{label:'Super Mittel',analysis:288,segments:176,flat:false,hint:'Mehr erkannte Ecken und weichere Flächennormalen.'},
+ high:{label:'High',analysis:320,segments:192,flat:false,hint:'Hohe Kontur- und Dachkantenauflösung.'},
+ veryHigh:{label:'Very High',analysis:352,segments:208,flat:false,hint:'Feinere Silhouette und präzisere Dachschrägen.'},
+ ultraHigh:{label:'Ultra High',analysis:384,segments:224,flat:false,hint:'Sehr hohe Konturauflösung und sauberere Kanten.'},
+ extreme:{label:'Extrem',analysis:416,segments:240,flat:false,hint:'Sehr detaillierte Außenkontur und Dachprofile.'},
+ superExtreme:{label:'Super Extrem',analysis:448,segments:256,flat:false,hint:'Hohe Detaildichte bei Giebeln, Ecken und Schrägen.'},
+ max:{label:'Max',analysis:480,segments:288,flat:false,hint:'Maximale Konturtreue und glattere Flächen.'},
+ realistic:{label:'Realistisch',analysis:512,segments:320,flat:false,hint:'Maximale Konturabtastung und präzise Dachlinien.'},
+ ultraRealistic:{label:'Ultra Realistisch',analysis:512,segments:384,flat:false,hint:'Höchste Kontur- und Flächenqualität; keine echte Photogrammetrie.'}
 };
 function applyQuality(key,notify=true){
  const preset=QUALITY_PRESETS[key]||QUALITY_PRESETS.medium;
@@ -534,7 +532,7 @@ function traceMaskContour(name){
  };
  const filled=(x,y)=>x>=0&&y>=0&&x<ANALYSIS&&y<ANALYSIS&&mask[y*ANALYSIS+x]===1;
  // Emit only the exposed boundary edges of foreground pixels. No 3D grid or
- // per-voxel cubes are created; memory follows the silhouette perimeter.
+ // The boundary edge list scales with the silhouette perimeter, not the building volume.
  for(let y=0;y<ANALYSIS;y++)for(let x=0;x<ANALYSIS;x++){
   if(!filled(x,y))continue;
   if(!filled(x,y-1))add(x,y,x+1,y);
@@ -630,6 +628,17 @@ function createMaskShapeInfo(name,planeWidth,planeHeight){
  for(let i=1;i<world.length;i++)shape.lineTo(world[i][0],world[i][1]);
  shape.closePath();
  return {shape,points,world,bounds:{minX,minY,maxX,maxY},planeWidth,planeHeight,name};
+}
+function textureFor(name){
+ const data=faceData[name];if(!data)return null;
+ const texture=new THREE.Texture(data.image);
+ texture.colorSpace=THREE.SRGBColorSpace;
+ texture.magFilter=THREE.LinearFilter;
+ texture.minFilter=THREE.LinearMipmapLinearFilter;
+ texture.generateMipmaps=true;
+ texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+ texture.needsUpdate=true;
+ return texture;
 }
 function createTexturedShapeMesh(info,name,position,rotation,mirrorU=false){
  if(!info||!faceData[name])return null;
@@ -757,7 +766,7 @@ $('rebuildBtn').addEventListener('click',()=>{if(!faceData.front||!faceData.fron
 $('homeBtn').addEventListener('click',()=>{camera.position.set(8,6,9);controls.target.set(0,3,0);controls.update();});
 $('resetBtn').addEventListener('click',()=>{
  for(const name of faceNames){faceData[name]=null;setFacePreview(name);}
- occupancy=null;generated=false;pickFace=null;
+ generated=false;pickFace=null;
  if(modelGroup){scene.remove(modelGroup);modelGroup.traverse(o=>{if(o.isMesh){o.geometry.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>{m.map&&m.map.dispose();m.dispose();});}});modelGroup=null;}
  $('glbBtn').disabled=true;$('jsonBtn').disabled=true;$('rebuildBtn').disabled=true;$('statVoxels').textContent='–';$('modelState').textContent='Noch nicht generiert';
  countFaces();say('Zurückgesetzt. Du kannst neue Gebäudefotos hochladen.','good');
