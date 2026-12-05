@@ -798,7 +798,7 @@ function createFacadeShellModel(){
  // from the front-derived edge/eave heights and share the building ground.
  const leftHeight=getFrontSideEdgeHeight(frontInfo,'left');
  const rightHeight=getFrontSideEdgeHeight(frontInfo,'right');
- const left=createPlaneTextureMesh('left',depth,leftHeight,{-width/2-.003,leftHeight/2,0},{0,-Math.PI/2,0});
+ const left=createPlaneTextureMesh('left',depth,leftHeight,{x:-width/2-.003,y:leftHeight/2,z:0},{y:-Math.PI/2});
  if(left)group.add(left);
  const right=createPlaneTextureMesh('right',depth,rightHeight,{x:width/2+.003,y:rightHeight/2,z:0},{y:Math.PI/2});
  if(right)group.add(right);
