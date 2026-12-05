@@ -712,19 +712,27 @@ function textureUvForFace(name,nx,ny,mirror=false){
  return [u,v];
 }
 function createUnifiedBuildingMesh(frontInfo,width,height,depth){
- const positions=[],uvs=[],indices=[],groups=[];
- const materialIndex={front:0,back:1,left:2,right:3,roof:4,bottom:5,wall:6};
- const addTriangle=(vertices,uv,mat)=>{
-  const base=positions.length/3,start=indices.length;
-  for(let i=0;i<3;i++){
-   positions.push(vertices[i][0],vertices[i][1],vertices[i][2]);
-   uvs.push(uv[i][0],uv[i][1]);
-   indices.push(base+i);
-  }
-  groups.push({start,count:3,materialIndex:materialIndex[mat]});
+ const materialNames=['front','back','left','right','roof','bottom','wall'];
+ const buckets=Object.fromEntries(materialNames.map(name=>[name,{positions:[],uvs:[],indices:[],vertexMap:new Map()}]));
+ const getVertex=(bucket,p,uv)=>{
+  const key=[p[0],p[1],p[2],uv[0],uv[1]].map(v=>Number(v).toFixed(6)).join('|');
+  let index=bucket.vertexMap.get(key);
+  if(index!==undefined)return index;
+  index=bucket.positions.length/3;
+  bucket.positions.push(p[0],p[1],p[2]);bucket.uvs.push(uv[0],uv[1]);
+  bucket.vertexMap.set(key,index);
+  return index;
+ };
+ const addTriangle=(vertices,uv,material)=>{
+  const bucket=buckets[material];
+  bucket.indices.push(
+   getVertex(bucket,vertices[0],uv[0]),
+   getVertex(bucket,vertices[1],uv[1]),
+   getVertex(bucket,vertices[2],uv[2])
+  );
  };
  const addQuad=(v,u,mat)=>{
-  // Fixed diagonal with shared positions at every silhouette corner.
+  // Two triangles share their diagonal vertices, preserving a continuous edge.
   addTriangle([v[0],v[1],v[2]],[u[0],u[1],u[2]],mat);
   addTriangle([v[0],v[2],v[3]],[u[0],u[2],u[3]],mat);
  };
@@ -746,9 +754,6 @@ function createUnifiedBuildingMesh(frontInfo,width,height,depth){
  }
  shapeGeometry.dispose();
 
- // Every side/roof/bottom strip is generated from the very same front
- // contour. Other photographs only supply UV/material data; they never add
- // their own silhouette or additional solid geometry.
  const points=frontInfo.world;
  const minX=Math.min(...points.map(p=>p[0])),maxX=Math.max(...points.map(p=>p[0]));
  const edgeTolerance=Math.max(.025,width*.012);
@@ -767,26 +772,34 @@ function createUnifiedBuildingMesh(frontInfo,width,height,depth){
   else if(roofSlope)mat='roof';
 
   const frontZ=depth/2,backZ=-depth/2;
-  const v=[
-   [p[0],p[1],frontZ],[q[0],q[1],frontZ],
-   [q[0],q[1],backZ],[p[0],p[1],backZ]
-  ];
+  const v=[[p[0],p[1],frontZ],[q[0],q[1],frontZ],[q[0],q[1],backZ],[p[0],p[1],backZ]];
   let uv;
   if(mat==='left'||mat==='right'){
-   const face=mat,mirror=mat==='right'&&!faceData.right&&!!faceData.left;
+   const textureFace=faceData[mat]?mat:(faceData[mat==='left'?'right':'left']?(mat==='left'?'right':'left'):mat);
+   const mirror=(mat==='right'&&!faceData.right&&!!faceData.left)||(mat==='left'&&!faceData.left&&!!faceData.right);
    uv=[
-    textureUvForFace(face,1,p[1]/height,mirror),
-    textureUvForFace(face,1,q[1]/height,mirror),
-    textureUvForFace(face,0,q[1]/height,mirror),
-    textureUvForFace(face,0,p[1]/height,mirror)
+    textureUvForFace(textureFace,1,p[1]/height,mirror),
+    textureUvForFace(textureFace,1,q[1]/height,mirror),
+    textureUvForFace(textureFace,0,q[1]/height,mirror),
+    textureUvForFace(textureFace,0,p[1]/height,mirror)
    ];
   }else if(mat==='roof'||mat==='bottom'){
-   const face=mat==='roof'?'top':'bottom';
-   uv=v.map(pt=>textureUvForFace(face,pt[0]/width+.5,(pt[2]+depth/2)/depth));
+   const textureFace=mat==='roof'?'top':'bottom';
+   uv=v.map(pt=>textureUvForFace(textureFace,pt[0]/width+.5,(pt[2]+depth/2)/depth));
   }else{
    uv=v.map(pt=>[(pt[0]/width)+.5,pt[1]/height]);
   }
   addQuad(v,uv,mat);
+ }
+ const positions=[],uvs=[],indices=[],groups=[];
+ let vertexOffset=0,indexOffset=0;
+ const indexByMaterial={front:0,back:1,left:2,right:3,roof:4,bottom:5,wall:6};
+ for(const name of materialNames){
+  const bucket=buckets[name];if(!bucket.indices.length)continue;
+  positions.push(...bucket.positions);uvs.push(...bucket.uvs);
+  for(const index of bucket.indices)indices.push(index+vertexOffset);
+  groups.push({start:indexOffset,count:bucket.indices.length,materialIndex:indexByMaterial[name]});
+  vertexOffset+=bucket.positions.length/3;indexOffset+=bucket.indices.length;
  }
  const geometry=new THREE.BufferGeometry();
  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
@@ -794,13 +807,19 @@ function createUnifiedBuildingMesh(frontInfo,width,height,depth){
  geometry.setIndex(indices);
  for(const group of groups)geometry.addGroup(group.start,group.count,group.materialIndex);
  geometry.computeVertexNormals();
+ const frontTexture=faceTexture('front');
+ const backTexture=faceTexture(backName,backName==='front');
+ const leftTexture=faceTexture('left',!faceData.left&&!!faceData.right);
+ const rightTexture=faceTexture('right',!faceData.right&&!!faceData.left);
+ const roofTexture=faceTexture('top');
+ const bottomTexture=faceTexture('bottom');
  const materials=[
-  new THREE.MeshBasicMaterial({map:faceTexture('front'),side:THREE.DoubleSide}),
-  new THREE.MeshBasicMaterial({map:faceTexture(backName,backName==='front'),side:THREE.DoubleSide}),
-  new THREE.MeshBasicMaterial({map:faceTexture('left'),color:faceTexture('left')?0xffffff:0x777d76,side:THREE.DoubleSide}),
-  new THREE.MeshBasicMaterial({map:faceTexture('right',!faceData.right&&!!faceData.left),color:faceTexture('right')||faceData.left?0xffffff:0x777d76,side:THREE.DoubleSide}),
-  new THREE.MeshBasicMaterial({map:faceTexture('top'),color:faceTexture('top')?0xffffff:0x454943,side:THREE.DoubleSide}),
-  new THREE.MeshBasicMaterial({map:faceTexture('bottom'),color:faceTexture('bottom')?0xffffff:0x55584f,side:THREE.DoubleSide}),
+  new THREE.MeshBasicMaterial({map:frontTexture,side:THREE.DoubleSide}),
+  new THREE.MeshBasicMaterial({map:backTexture,side:THREE.DoubleSide}),
+  new THREE.MeshBasicMaterial({map:leftTexture,color:leftTexture?0xffffff:0x777d76,side:THREE.DoubleSide}),
+  new THREE.MeshBasicMaterial({map:rightTexture,color:rightTexture?0xffffff:0x777d76,side:THREE.DoubleSide}),
+  new THREE.MeshBasicMaterial({map:roofTexture,color:roofTexture?0xffffff:0x454943,side:THREE.DoubleSide}),
+  new THREE.MeshBasicMaterial({map:bottomTexture,color:bottomTexture?0xffffff:0x55584f,side:THREE.DoubleSide}),
   new THREE.MeshBasicMaterial({color:0x85877f,side:THREE.DoubleSide})
  ];
  const mesh=new THREE.Mesh(geometry,materials);
