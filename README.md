@@ -1,6 +1,6 @@
-# Secret Tales PSX Pre-Render Level Generator
+# PSX 1 Assets Generator (by Kristijan.s)
 
-Alpha 0.7 main editor with Low-Poly Building Generator Alpha 0.4.
+V2 tool suite for PSX-style buildings, roads, textures and pre-render level assets.
 
 ## Main editor: per-mark 3D generation
 - Selecting a polygon exposes separate 3D generation, photo texture, gray preview and Blender export actions.
@@ -84,14 +84,17 @@ Vor dem ersten GPT-Aufruf muss im Railway-Service die Variable `OPENAI_API_KEY` 
 Standalone Studio:
 `https://chris-storm-horror-festival.github.io/PRE-RENDER-LEVEL-GENERATOR/chatgpt-building-studio.html`
 
-## Secret Tales Generator Hub
+## PSX 1 Assets Generator V2 Hub
 
-Die GitHub-Pages-Startseite ist jetzt eine zentrale Übersicht mit vier auswählbaren Werkzeugen:
+Die zentrale GitHub-Pages-Startseite bündelt die Studios unter einem gemeinsamen PSX-Layout:
 
-- **Low-Version · Gebäude** – sechs Ansichten (Front, Rückseite, links, rechts, Dach, Boden) werden automatisch auf 528 × 528 Pixel als WebP konvertiert. Eine randverbundene Hintergrundsegmentierung erkennt die größte Gebäudesilhouette; die verfügbaren Ansichten werden zu einem voxelbasierten, blockigen Low-Poly-Volumen kombiniert. Bei schwierigen Hintergründen gibt es pro Ansicht eine manuelle Hintergrundauswahl und einen Toleranzregler. Enthält GLB-/JSON-Export sowie einen ZIP-Export aller 528 × 528 WebP-Texturen. Keine KI-Verbindung erforderlich.
+Hub: https://chris-storm-horror-festival.github.io/PRE-RENDER-LEVEL-GENERATOR/
+
+- **Low Building Studio** – Frontkontur als Master-Geometrie mit triangulierter Außenhülle. Rückseite und Seitenfotos werden als Texturmaterialien zugeordnet; Texturauflösung und Rekonstruktionsqualität sind separat wählbar. Enthält GLB-/JSON- und Textur-ZIP-Export. Keine KI-Verbindung erforderlich.
+- **Road Generator V2** – separates, integriertes Tool für OSM-Straßenimport, 3D-Fahrbahnen, Terrain-, Wald- und Gebäude-Beta-Werkzeuge sowie OBJ-/JSON-/PNG-Export. Die optionale KI-Straßenerkennung benötigt einen eigenen HTTPS-Endpunkt. App: https://chris-storm-horror-festival.github.io/Psx-Generation-/
 - **Low-Poly Building Lab** – der umfangreichere Multi-View-Gebäudegenerator mit Silhouetten- und optionaler Bauteilanalyse.
 - **ChatGPT Building Studio** – KI-gestützte Fotoanalyse und Bearbeitung per Chat. Der gehostete Cloud-Modus benötigt weiterhin einen gültigen OpenAI-Platform-API-Key.
-- **PSX Pre-Render Level Editor** – der bisherige Haupteditor. Die frühere Start-/Ladeansicht wurde unter `pre-render-editor.html` erhalten und ist über das Hub-Menü erreichbar.
+- **PSX Pre-Render Level Editor** – der Haupteditor für Szenen, 3D-Einzelobjekte, Texturen und Pre-Render-Arbeiten. Er ist über das Hub-Menü erreichbar.
 
 ### Lokaler ChatGPT-Kontomodus auf dem Mac
 
