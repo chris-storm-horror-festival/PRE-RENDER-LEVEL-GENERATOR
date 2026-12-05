@@ -128,6 +128,7 @@ let imageDataUri='';
 let imageObjectUrl='';
 let currentSpec=null;
 let busy=false;
+let localChatGPTAuthenticated=false;
 let exportBlobUrl='';
 let history=[];
 let imageForTexture=null;
@@ -151,7 +152,7 @@ function setBusy(value){
  busy=value;
  $('imageInput').disabled=value;
  $('polyCount').disabled=value;
- $('generateBtn').disabled=value||!imageDataUri;
+ $('generateBtn').disabled=value||!imageDataUri||(LOCAL_CHATGPT_MODE&&!localChatGPTAuthenticated);
  $('sendChatBtn').disabled=value||!currentSpec;
  $('chatInput').disabled=value||!currentSpec;
  $('modelState').textContent=value?'ChatGPT arbeitet …':(currentSpec?'3D-Modell bereit':'Warte auf GPT-Analyse');
@@ -227,7 +228,7 @@ $('imageInput').addEventListener('change',async e=>{
   $('sourcePreview').classList.remove('hidden');
   $('dropHint').classList.add('hidden');
   $('imageState').textContent='Foto geladen';
-  $('generateBtn').disabled=false;
+  $('generateBtn').disabled=LOCAL_CHATGPT_MODE&&!localChatGPTAuthenticated;
   $('chatInput').disabled=true;
   $('sendChatBtn').disabled=true;
   currentSpec=null;
@@ -292,6 +293,7 @@ async function updateLocalChatGPTStatus(){
   const response=await fetch('/api/health',{cache:'no-store'});
   const data=await response.json();
   const status=$('localAccountStatus');
+  localChatGPTAuthenticated=Boolean(data.authenticated);
   $('localAccountPanel').classList.remove('hidden');
   $('remoteConfig').classList.add('hidden');
   if(!data.installed){
@@ -313,6 +315,7 @@ async function updateLocalChatGPTStatus(){
  }catch(error){
   $('localAccountPanel').classList.remove('hidden');
   $('remoteConfig').classList.add('hidden');
+  localChatGPTAuthenticated=false;
   $('localAccountStatus').textContent='Lokaler Server nicht erreichbar. Bitte START-SECRET-TALES-MAC.command im Terminal laufen lassen.';
   $('localAccountStatus').className='status error';
  }
