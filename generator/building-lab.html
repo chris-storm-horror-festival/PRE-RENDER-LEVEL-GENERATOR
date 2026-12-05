@@ -900,7 +900,6 @@ function buildBuilding(){
       widthMeters:width,heightMeters:height,depthMeters:depth,
       geometryType:'extruded silhouette volume with front/side/rear photo textures, foundation and roof details',
       roofType:roofInfo.type,roofRiseRatio:roofInfo.rise,detectedOpenings:detectedFrames,
-      stairs:stairsInfo,awning:awningInfo,
       sideViews:Object.fromEntries(Object.entries(auxiliaryViews).filter(([k,v])=>!!v).map(([k,v])=>[k,{fileName:v.fileName,bounds:v.bounds,foregroundRatio:v.foregroundRatio,aiFeatures:v.aiFeatures||[]} ])),
       aiModel:AI_MODEL_ID,aiSemanticFront:aiSemanticViews.front?.features?.map(f=>({label:f.label,confidence:f.confidence,bounds:f.bounds}))||[],
       meshParts:meshNames,contourPoints:contour.length,textureSize:'512x512',textureFormat:'webp',
