@@ -203,22 +203,29 @@ async function makeSquareWebP(file){
   const w=width*scale,h=height*scale;
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
   ctx.drawImage(img,(528-w)/2,(528-h)/2,w,h);
-  const result=canvas.toDataURL('image/webp',.9);
-  if(!result.startsWith('data:image/webp'))throw new Error('Dieser Browser unterstützt den WebP-Export nicht.');
+
+  // iOS Safari may decode WebP but return PNG/JPEG when asked to encode WebP.
+  // Never reject the upload for that reason: keep a broadly supported JPEG fallback.
+  let result=canvas.toDataURL('image/webp',.9),format='image/webp',extension='webp';
+  if(!result.startsWith('data:image/webp')){
+   result=canvas.toDataURL('image/jpeg',.92);
+   format='image/jpeg';extension='jpg';
+  }
+  if(!result.startsWith('data:image/'))throw new Error('Das Foto konnte nicht in eine verwendbare Textur umgewandelt werden.');
   const squareImage=new Image();
   await new Promise((resolve,reject)=>{
    squareImage.onload=resolve;
-   squareImage.onerror=()=>reject(new Error('Die erzeugte WebP-Textur konnte nicht gelesen werden.'));
+   squareImage.onerror=()=>reject(new Error('Die vorbereitete 528 × 528 Textur konnte nicht gelesen werden.'));
    squareImage.src=result;
   });
-  return {dataUrl:result,image:squareImage,width:528,height:528};
+  return {dataUrl:result,image:squareImage,width:528,height:528,format,extension};
  }finally{if(typeof img.close==='function')img.close();}
 }
 function setFacePreview(name){
  const data=faceData[name],preview=$('preview-'+name),empty=$('empty-'+name),state=$('state-'+name),overlay=$('mask-preview-'+name);
  if(data){
   preview.src=data.dataUrl;preview.style.display='block';empty.style.display='none';
-  state.textContent=(data.maskValid?'Silhouette erkannt':'Form nicht sicher erkannt')+' · 528 × 528 WebP';
+  state.textContent=(data.maskValid?'Silhouette erkannt':'Form nicht sicher erkannt')+' · 528 × 528 '+(data.format==='image/webp'?'WebP':'JPG');
   if(data.maskValid&&data.mask){
    overlay.width=ANALYSIS;overlay.height=ANALYSIS;
    const ctx=overlay.getContext('2d');
@@ -242,14 +249,14 @@ async function loadFace(name,file){
  say(name.toUpperCase()+': Foto wird geladen und verarbeitet …','warn');
  try{
   const data=await makeSquareWebP(file);
-  data.fileName=file.name.replace(/\.[^.]+$/,'')+'-528x528.webp';
+  data.fileName=file.name.replace(/\.[^.]+$/,'')+'-528x528.'+data.extension;
   data.manualBackground=null;data.mask=null;data.maskValid=false;data.ratio=0;
   faceData[name]=data;
   detectMask(name);
   setFacePreview(name);countFaces();
   generated=false;$('modelState').textContent='Bilder aktualisiert – neu generieren';
   $('glbBtn').disabled=true;$('jsonBtn').disabled=true;$('rebuildBtn').disabled=true;
-  say(name.toUpperCase()+': Bild wurde in ein 528 × 528 WebP umgewandelt und die Silhouette geprüft.','good');
+  say(name.toUpperCase()+': Bild geladen · 528 × 528 '+(data.format==='image/webp'?'WebP':'JPG-Fallback')+'-Textur vorbereitet.','good');
  }catch(error){console.error('Bild-Upload fehlgeschlagen:',error);say(name.toUpperCase()+': '+(error?.message||'Bild konnte nicht verarbeitet werden.'),'error');}
 }
 for(const name of faceNames){
@@ -498,15 +505,18 @@ $('resetBtn').addEventListener('click',()=>{
 $('webpZipBtn').addEventListener('click',async()=>{
  if(!window.JSZip){say('ZIP-Bibliothek ist nicht verfügbar.','error');return;}
  const zip=new JSZip();
+ let webpCount=0,jpgCount=0;
  for(const name of faceNames)if(faceData[name]){
-  const raw=faceData[name].dataUrl.split(',')[1];
-  zip.file(name+'-528x528.webp',raw,{base64:true});
+  const data=faceData[name],raw=data.dataUrl.split(',')[1];
+  const extension=data.extension||((data.format||'').includes('webp')?'webp':'jpg');
+  zip.file(name+'-528x528.'+extension,raw,{base64:true});
+  if(extension==='webp')webpCount++;else jpgCount++;
  }
  try{
   const blob=await zip.generateAsync({type:'blob'});const url=URL.createObjectURL(blob);const a=document.createElement('a');
-  a.href=url;a.download='secret-tales-building-textures-528x528-webp.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);
-  say('Alle vorhandenen 528 × 528 WebP-Texturen wurden als ZIP exportiert.','good');
- }catch(error){say('WebP-ZIP-Export fehlgeschlagen: '+error.message,'error');}
+  a.href=url;a.download='secret-tales-building-textures-528x528.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);
+  say('Texturen exportiert · '+webpCount+' WebP · '+jpgCount+' JPG (Fallback).','good');
+ }catch(error){say('Textur-ZIP-Export fehlgeschlagen: '+error.message,'error');}
 });
 $('glbBtn').addEventListener('click',()=>{
  if(!modelGroup)return;
@@ -526,7 +536,7 @@ $('jsonBtn').addEventListener('click',()=>{
   generator:'Secret Tales Low Building Studio',version:3,
   dimensions:{width:Number($('width').value),height:Number($('height').value),depth:Number($('depth').value)},
   voxelResolution:{x:GRID,y:GRID,z:GRID},occupancy:Array.from(occupancy),
-  imageFormat:'image/webp',textureSize:{width:528,height:528},
+  imageFormat:'mixed (WebP when available, otherwise JPEG)',textureSize:{width:528,height:528},
   faces:Object.fromEntries(faceNames.filter(n=>faceData[n]).map(n=>[n,{fileName:faceData[n].fileName,dataUrl:faceData[n].dataUrl,maskValid:faceData[n].maskValid,foregroundRatio:faceData[n].ratio}]))
  };
  const blob=new Blob([JSON.stringify(payload)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
