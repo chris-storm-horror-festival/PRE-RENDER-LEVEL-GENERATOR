@@ -88,7 +88,7 @@ Standalone Studio:
 
 Die GitHub-Pages-Startseite ist jetzt eine zentrale Übersicht mit vier auswählbaren Werkzeugen:
 
-- **Low-Version · Gebäude** – schneller Textur-Blockout mit sechs Uploads (Front, Rückseite, links, rechts, Dach, Boden). Die Bilder werden direkt auf die entsprechenden Flächen eines rechteckigen Low-Poly-Gebäudes gelegt. Maße sind einstellbar; GLB- und JSON-Export sind enthalten. Keine KI-Verbindung erforderlich.
+- **Low-Version · Gebäude** – sechs Ansichten (Front, Rückseite, links, rechts, Dach, Boden) werden automatisch auf 528 × 528 Pixel als WebP konvertiert. Eine randverbundene Hintergrundsegmentierung erkennt die größte Gebäudesilhouette; die verfügbaren Ansichten werden zu einem voxelbasierten, blockigen Low-Poly-Volumen kombiniert. Bei schwierigen Hintergründen gibt es pro Ansicht eine manuelle Hintergrundauswahl und einen Toleranzregler. Enthält GLB-/JSON-Export sowie einen ZIP-Export aller 528 × 528 WebP-Texturen. Keine KI-Verbindung erforderlich.
 - **Low-Poly Building Lab** – der umfangreichere Multi-View-Gebäudegenerator mit Silhouetten- und optionaler Bauteilanalyse.
 - **ChatGPT Building Studio** – KI-gestützte Fotoanalyse und Bearbeitung per Chat. Der gehostete Cloud-Modus benötigt weiterhin einen gültigen OpenAI-Platform-API-Key.
 - **PSX Pre-Render Level Editor** – der bisherige Haupteditor. Die frühere Start-/Ladeansicht wurde unter `pre-render-editor.html` erhalten und ist über das Hub-Menü erreichbar.
