@@ -53,32 +53,33 @@ The SegFormer semantic model is trained on the ADE20K label set. It can identify
 First use requires internet access for the editor core ZIP, JSZip, Three.js and the optional Transformers.js model weights.
 
 
-## Meshy AI Proxy über Railway
+## ChatGPT-Gebäudegenerator über OpenAI
 
-Das **PS1 Low-Poly Building Studio** nutzt Meshy Image-to-3D, Model Edit und Retexture. Der Meshy-API-Key bleibt serverseitig als geschützte Railway-Variable gespeichert und wird nicht in den Browser oder in GitHub Pages eingebaut.
+Das **ChatGPT PS1 Building Studio** nutzt die OpenAI Responses API mit GPT-6.2 Sol. Der API-Key wird ausschließlich als geschützte Railway-Variable gespeichert; er wird weder in den Browser noch in GitHub Pages eingebaut.
 
-### Bereitgestellter Railway-Dienst
-- Projekt: `Secret Tales Meshy AI`
-- Service: `meshy-ai-proxy`
-- Öffentliche Proxy-Adresse: `https://meshy-ai-proxy-production.up.railway.app`
+### Railway-Backend
+- Projekt: `Secret Tales Meshy AI` (bestehendes Railway-Projekt)
+- Service: `secret-tales-ai-backend`
+- Öffentliche Proxy-Adresse: `https://secret-tales-ai.up.railway.app`
 - Healthcheck: `/health`
+- API-Key-Test: `/verify-key`
 - Erwarteter Browser-Origin: `https://chris-storm-horror-festival.github.io`
 
-Vor dem ersten Meshy-Aufruf muss im Railway-Service die Variable `MESHY_API_KEY` mit einem Meshy API-Key gesetzt werden. Zusätzlich sind `STUDIO_ACCESS_CODE` und `ALLOWED_ORIGIN` bereits als Railway-Variablen hinterlegt. Den Studio-Zugangscode im AI Building Studio unter **API-Verbindung einrichten** eintragen; die Railway-Proxy-URL ist dort bereits vorausgefüllt.
+Vor dem ersten GPT-Aufruf muss im Railway-Service die Variable `OPENAI_API_KEY` mit einem API-Key aus dem OpenAI Platform-Projekt gesetzt werden. `STUDIO_ACCESS_CODE` und `ALLOWED_ORIGIN` bleiben als Railway-Variablen hinterlegt. Der Studio-Zugangscode wird im Bereich **OpenAI-Verbindung** eingegeben. Die Railway-URL ist bereits vorausgefüllt.
 
-### Ablauf und Einschränkungen
-- Ein einzelnes Gebäudefoto startet Meshy Image-to-3D über API v2. Die Geometrie wird untexturiert erzeugt und remesht, damit nachfolgende Modellbearbeitungen möglich bleiben.
-- Anschließend nutzt Retexture das hochgeladene Originalbild als Front-Referenz. Das fertige GLB wird im Browser mit PS1-ähnlicher, maximal 512 Pixel großer Pixeltextur dargestellt und exportiert.
-- Der Chat kann Formänderungen über Meshy Model Edit anfordern. Nach jeder Formänderung wird die Fassade erneut anhand des ursprünglichen Fotos texturiert.
-- Textur-/Farbänderungen werden als separate Meshy-Retexture-Aufgabe mit Textanweisung ausgeführt.
-- Eine einzelne Aufnahme enthält keine echte Information über die Rückseite. Nicht sichtbare Bauteile werden von der 3D-KI geschätzt. Die Textur ist eine KI-gestützte Rekonstruktion anhand des Fotos, keine garantierte pixelgenaue Projektion.
-- Meshy-Aufgaben verbrauchen abhängig von Modell und Operation Credits. Die Meshy-Ausgabe ist ein temporär signierter Download-Link; exportiere dein GLB nach Fertigstellung.
+### API-Routen
+- `GET /health` – Proxy-Status und Vorhandensein des API-Keys
+- `GET /verify-key` – prüft die OpenAI-Authentifizierung über den Modellkatalog
+- `POST /analyze` – sendet das Foto an GPT-6.2 Sol und erhält eine strukturierte Gebäudespezifikation
+- `POST /edit` – sendet Nutzeranweisung, Originalfoto und die aktuelle Gebäudespezifikation an GPT und erhält eine aktualisierte Spezifikation
 
-### Genutzte Meshy-API-v2-Endpunkte
-- `POST /openapi/v2/image-to-3d`
-- `POST /openapi/v2/model-edit`
-- `POST /openapi/v2/retexture`
-- `GET /openapi/v2/tasks/{id}`
+### Ablauf und technische Grenzen
+- GPT analysiert das hochgeladene Gebäudefoto und schätzt Gebäudetyp, Frontbreite, Wandhöhe, Tiefe, Dachform, Geschosse, Fenster, Türen, Vordächer, Balkone und weitere sichtbare Bauteile.
+- Die Web-App setzt diese Angaben in echte, bearbeitbare Three.js-Geometrie um. Die Frontansicht nutzt das Originalfoto als pixelige Textur; Seiten, Rückseite und Volumen werden aus den erkannten Maßen aufgebaut.
+- Änderungen erfolgen per natürlicher Sprache. Die aktuelle Gebäudespezifikation und das Foto werden mit der Anweisung erneut an GPT übergeben; anschließend baut der Viewer das Modell neu auf.
+- Das Modell kann als GLB exportiert werden. Die Gebäudespezifikation kann zusätzlich als JSON exportiert werden.
+- Ein einzelnes Foto enthält keine echten Informationen über Rückseite und exakte Maße. Die KI erzeugt daher eine plausible Rekonstruktion, keine millimetergenaue Photogrammetrie.
+- Die OpenAI API wird separat vom ChatGPT-Abo abgerechnet. Der OpenAI API-Key muss aus einem OpenAI Platform-Projekt stammen.
 
 Standalone Studio:
 `https://chris-storm-horror-festival.github.io/PRE-RENDER-LEVEL-GENERATOR/mesh-ai-studio.html`
