@@ -105,7 +105,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
           <button id="resetBgBtn" class="small-btn" disabled>HINTERGRUND ZURÜCKSETZEN</button>
         </div>
         <div class="row"><button id="aiAnalyzeBtn" class="primary" disabled>✧ KI-BAUTEILANALYSE · FRONT + SEITEN</button></div>
-        <div class="status" id="aiStatus">Optionale KI-Analyse: erkennt Gebäudeflächen, Treppen, Markisen, Fenster und Türen in allen hochgeladenen Ansichten. Beim ersten Start wird das Modell geladen.</div>
+        <div class="status" id="aiStatus">Optionale KI-Analyse: erkennt die Gebäudefläche sowie Fenster und Türen in den hochgeladenen Ansichten. Beim ersten Start wird das Modell geladen.</div>
         <div class="status" id="analysisStatus">Lade ein Gebäudefoto hoch. Der Algorithmus erkennt den mit dem Bildrand verbundenen Hintergrund und isoliert die größte Gebäudefläche.</div>
         <div class="metrics">
           <div class="metric"><small>Konturpunkte</small><b id="metricPoints">–</b></div>
@@ -124,8 +124,6 @@ input[type=range]{width:100%;accent-color:var(--green)}
         <input type="range" id="buildingDepth" min=".15" max="8" value="1.2" step=".05">
         <label class="room-toggle-row"><input type="checkbox" id="detectOpenings" checked> Fenster und Türen als 3D-Details erkennen</label>
         <label class="room-toggle-row"><input type="checkbox" id="addRoof" checked> Dach-/Traufdetails generieren</label>
-        <label class="room-toggle-row"><input type="checkbox" id="detectStairs" checked> Treppen / Stufen erkennen und generieren</label>
-        <label class="room-toggle-row"><input type="checkbox" id="detectAwnings" checked> Markisen / Vordächer erkennen und generieren</label>
         <div class="status" id="geometryStatus">Geometrie-Analyse: wartet auf ein Foto.</div>
         <div class="row">
           <button id="generateBtn" class="primary" disabled>⬡ 3D-GEBÄUDE GENERIEREN</button>
@@ -135,7 +133,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
           <button id="exportBtn" class="primary" disabled>↓ BLENDER-EXPORT ZIP</button>
           <button id="webpBtn" disabled>512 × 512 WEBP TESTEN</button>
         </div>
-        <div class="export-note">Export: OBJ/MTL + GLB, Front-Textur 512×512 WebP sowie optionale linke/rechte Seiten- und Rücktexturen. Erkennung von Treppen, Markisen, Dach und Öffnungen erfolgt algorithmisch und bleibt überprüfbar; keine unsichtbaren Gebäudeteile werden erfunden.</div>
+        <div class="export-note">Export: OBJ/MTL + GLB, Front-Textur 512×512 WebP sowie optionale linke/rechte Seiten- und Rücktexturen. Die Gebäudesilhouette, Dachkontur und Fenster-/Türöffnungen werden analysiert; Treppen und Vordächer werden nicht künstlich ergänzt.</div>
         <div class="status" id="modelStatus">Noch kein Modell generiert.</div>
       </div>
     </div>
@@ -156,7 +154,7 @@ const textureCanvas=document.createElement('canvas');
 textureCanvas.width=TEXTURE_SIZE;textureCanvas.height=TEXTURE_SIZE;
 const textureCtx=textureCanvas.getContext('2d');
 const auxiliaryViews={left:null,right:null,rear:null};
-let stairCandidate=null,awningCandidate=null,estimatedSideDepth=null;
+let estimatedSideDepth=null;
 const view=$('view3d');
 const renderer=new THREE.WebGLRenderer({canvas:view,antialias:true,alpha:false});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
@@ -193,7 +191,7 @@ function drawPreview(){
     ctx.save();ctx.lineWidth=Math.max(2,canvas.width/420);ctx.font='bold '+Math.max(11,canvas.width/55)+'px system-ui';
     for(const feature of aiSemanticViews.front.features){
       const b=feature.bounds;if(!b)continue;
-      const palette={stairs:'#e8b75b',stairway:'#e8b75b',step:'#e8b75b',awning:'#7bd5ca',canopy:'#7bd5ca',windowpane:'#86b8f1',door:'#86b8f1'};
+      const palette={windowpane:'#86b8f1',door:'#86b8f1'};
       const color=palette[feature.label]||'#e4e9e4';
       ctx.strokeStyle=color;ctx.fillStyle=color;ctx.strokeRect(b.x,b.y,b.width,b.height);
       ctx.fillText(feature.label+' '+Math.round(feature.confidence*100)+'%',b.x+3,Math.max(13,b.y-4));
@@ -229,7 +227,7 @@ function setLoadedImage(img,file){
   $('imageInfo').textContent=imageWidth+' × '+imageHeight+' px';
   $('tolerance').disabled=false;$('autoBgBtn').disabled=false;$('pickBgBtn').disabled=false;
   $('analyzeBtn').disabled=false;$('resetBgBtn').disabled=false;$('aiAnalyzeBtn').disabled=false;
-  aiSemanticViews.front=null;aiBuildingMask=null;stairCandidate=null;awningCandidate=null;
+  aiSemanticViews.front=null;aiBuildingMask=null;
   $('generateBtn').disabled=true;$('exportBtn').disabled=true;$('webpBtn').disabled=true;
   foregroundMask=null;contour=[];bounds=null;bgColor=null;manualBackground=false;pickBackground=false;generatedTexture=null;generatedTextureBlob=null;solidMode=false;
   $('metricPoints').textContent='–';$('metricArea').textContent='–';
@@ -485,16 +483,9 @@ function analyzeBuilding(showMessage=true){
   $('generateBtn').disabled=false;
   updateSideDepthEstimate();
   openingCandidates=detectFacadeOpenings();
-  stairCandidate=detectStairCandidate();
-  awningCandidate=detectAwningCandidate();
   applySemanticFrontResults();
   const roofInfo=analyzeRoofProfile();
-  const detailText=[
-    roofInfo.label,
-    stairCandidate?(stairCandidate.source==='ai'?'KI-Treppensegment':'Treppenkandidat')+' ('+stairCandidate.edgeCount+' Stufenkanten)':'keine sichere Treppenkontur',
-    awningCandidate?(awningCandidate.source==='ai'?'KI-Markise':'Markisen-/Vordachkandidat')+' ('+Math.round(awningCandidate.confidence*100)+'%)':'keine sichere Markise',
-    openingCandidates.length+' Öffnungskandidaten'
-  ].join(' · ');
+  const detailText=[roofInfo.label,openingCandidates.length+' Öffnungskandidaten'].join(' · ');
   const backgroundText='Hintergrund erkannt: RGB '+Math.round(bgColor.r)+', '+Math.round(bgColor.g)+', '+Math.round(bgColor.b)+'. ';
   setStatus('analysisStatus',backgroundText+maskSource+' · Silhouette gefunden: '+contour.length+' Konturpunkte. '+detailText+'.','good');
   $('geometryStatus').textContent='Analyse: '+detailText+'.';
@@ -546,7 +537,7 @@ function getRawMaskBounds(rawMask,targetW,targetH){
   return{x:minX*sx,y:minY*sy,width:(maxX-minX+1)*sx,height:(maxY-minY+1)*sy,area,maskWidth:mw,maskHeight:mh};
 }
 function buildAIBuildingMask(segments,targetW,targetH){
-  const wanted=new Set(['building','house','skyscraper','wall','windowpane','door','awning','canopy','stairs','stairway','step']);
+  const wanted=new Set(['building','house','skyscraper','wall']);
   const candidates=(segments||[]).filter(s=>wanted.has(String(s.label||'').trim().toLowerCase())&&s.mask?.data?.length);
   if(!candidates.length)return null;
   const combined=new Uint8Array(targetW*targetH);
@@ -572,23 +563,13 @@ function buildAIBuildingMask(segments,targetW,targetH){
 }
 function applySemanticFrontResults(){
   const result=aiSemanticViews.front;if(!result?.features?.length)return;
-  const matching=labels=>result.features.filter(f=>labels.includes(f.label)).sort((a,b)=>b.area-a.area);
-  const stair=matching(['stairs','stairway','staircase','step'])[0];
-  const awning=matching(['awning','canopy'])[0];
-  if(stair){
-    const b=stair.bounds;
-    stairCandidate={type:'stairs',source:'ai',edgeCount:Math.max(3,Math.min(6,Math.round(b.height/Math.max(5,analysisCanvasHeight*.035)))),
-      confidence:stair.confidence,centerX:b.x+b.width/2,y:b.y+b.height,width:b.width,imageBounds:b};
-  }
-  if(awning){
-    const b=awning.bounds;
-    awningCandidate={type:'awning',source:'ai',confidence:awning.confidence,y:b.y+b.height/2,centerX:b.x+b.width/2,
-      width:b.width,projection:.78,bandHeight:b.height,colorCoverage:1,imageBounds:b};
-  }
-  const semanticOpenings=matching(['windowpane','door']).map(f=>({
-    x:f.bounds.x,y:f.bounds.y,width:f.bounds.width,height:f.bounds.height,
-    area:f.area,confidence:f.confidence,source:'ai',kind:f.label
-  }));
+  const semanticOpenings=result.features
+    .filter(f=>['windowpane','door'].includes(f.label))
+    .sort((a,b)=>b.area-a.area)
+    .map(f=>({
+      x:f.bounds.x,y:f.bounds.y,width:f.bounds.width,height:f.bounds.height,
+      area:f.area,confidence:f.confidence,source:'ai',kind:f.label
+    }));
   if(semanticOpenings.length){
     const existing=openingCandidates||[];
     for(const item of semanticOpenings){
@@ -616,9 +597,15 @@ async function runBuildingAIAnalysis(){
     for(let i=0;i<images.length;i++){
       const item=images[i];
       setStatus('aiStatus','KI analysiert '+(item.key==='front'?'Frontansicht':item.key==='left'?'linke Seite':item.key==='right'?'rechte Seite':'Rückansicht')+' ('+(i+1)+'/'+images.length+') …');
-      const raw=await segmenter(item.image);
+      const inputCanvas=document.createElement('canvas');
+      inputCanvas.width=Math.max(1,Math.round(item.width));
+      inputCanvas.height=Math.max(1,Math.round(item.height));
+      const inputContext=inputCanvas.getContext('2d',{willReadFrequently:true});
+      if(!inputContext)throw new Error('Canvas für die KI-Bildanalyse konnte nicht erstellt werden.');
+      inputContext.drawImage(item.image,0,0,inputCanvas.width,inputCanvas.height);
+      const raw=await segmenter(inputCanvas);
       if(item.key==='front')frontSegments=raw;
-      const known=new Set(['building','house','wall','windowpane','door','stairs','stairway','step','awning','canopy','staircase']);
+      const known=new Set(['building','house','wall','windowpane','door']);
       const features=[];
       for(const segment of raw||[]){
         const label=String(segment.label||'').trim().toLowerCase();
@@ -779,83 +766,6 @@ function detectFacadeOpenings(){
   }
   return found.sort((a,b)=>b.area-a.area).slice(0,18);
 }
-function detectStairCandidate(){
-  if(!foregroundMask||!imagePixels||!bounds)return null;
-  const w=analysisCanvasWidth,h=analysisCanvasHeight,d=imagePixels.data;
-  const minY=Math.max(bounds.minY,Math.floor(bounds.maxY-(bounds.maxY-bounds.minY)*.34));
-  const maxY=Math.min(h-2,bounds.maxY-1);
-  const x0=Math.floor(bounds.minX+(bounds.maxX-bounds.minX)*.16);
-  const x1=Math.ceil(bounds.maxX-(bounds.maxX-bounds.minX)*.16);
-  const scores=[];
-  for(let y=minY;y<maxY;y++){
-    let total=0,n=0;
-    for(let x=x0;x<x1;x+=2){
-      const a=y*w+x,b=(y+1)*w+x;if(!foregroundMask[a]||!foregroundMask[b])continue;
-      const ia=a*4,ib=b*4;
-      const la=.2126*d[ia]+.7152*d[ia+1]+.0722*d[ia+2];
-      const lb=.2126*d[ib]+.7152*d[ib+1]+.0722*d[ib+2];
-      total+=Math.abs(la-lb);n++;
-    }
-    scores.push({y,score:n?total/n:0});
-  }
-  if(scores.length<8)return null;
-  const avg=scores.reduce((a,b)=>a+b.score,0)/scores.length;
-  const peaks=scores.filter((p,i)=>p.score>Math.max(7,avg*1.65)&&
-    p.score>=(scores[i-1]?.score??-1)&&p.score>=(scores[i+1]?.score??-1));
-  const chosen=[];
-  for(const p of peaks.sort((a,b)=>b.score-a.score)){
-    if(chosen.every(q=>Math.abs(q.y-p.y)>Math.max(3,(bounds.maxY-bounds.minY)*.025)))chosen.push(p);
-    if(chosen.length>=5)break;
-  }
-  if(chosen.length<3)return null;
-  chosen.sort((a,b)=>a.y-b.y);
-  const verticalSpan=chosen[chosen.length-1].y-chosen[0].y;
-  if(verticalSpan<(bounds.maxY-bounds.minY)*.055)return null;
-  return{
-    type:'stairs',edgeCount:chosen.length,
-    confidence:Math.min(.94,.48+chosen.length*.09),
-    centerX:(x0+x1)/2,y:bounds.maxY,
-    width:(bounds.maxX-bounds.minX)*.28,
-    imageLines:chosen.map(p=>({y:p.y,contrast:p.score}))
-  };
-}
-function detectAwningCandidate(){
-  if(!foregroundMask||!imagePixels||!bounds)return null;
-  const w=analysisCanvasWidth,h=analysisCanvasHeight,d=imagePixels.data;
-  const facadeW=bounds.maxX-bounds.minX,facadeH=bounds.maxY-bounds.minY;
-  const x0=Math.floor(bounds.minX+facadeW*.10),x1=Math.ceil(bounds.maxX-facadeW*.10);
-  const y0=Math.floor(bounds.minY+facadeH*.22),y1=Math.floor(bounds.minY+facadeH*.78);
-  const bandH=Math.max(4,Math.floor(facadeH*.045));
-  let best=null;
-  for(let y=y0;y<=y1-bandH;y+=2){
-    let saturated=0,total=0,edge=0,prevRow=0,prevCount=0;
-    for(let yy=y;yy<y+bandH;yy++){
-      let rowLum=0,rowN=0;
-      for(let x=x0;x<x1;x+=2){
-        const p=yy*w+x;if(!foregroundMask[p])continue;
-        const i=p*4,r=d[i],g=d[i+1],b=d[i+2];
-        const max=Math.max(r,g,b),min=Math.min(r,g,b);
-        if(max-min>42&&max>55)saturated++;
-        rowLum+=.2126*r+.7152*g+.0722*b;rowN++;
-      }
-      total+=rowN;
-      const mean=rowN?rowLum/rowN:0;
-      if(prevCount)edge+=Math.abs(mean-prevRow);
-      prevRow=mean;prevCount=rowN;
-    }
-    if(!total)continue;
-    const coverage=saturated/Math.max(1,total),edgeScore=Math.min(1,edge/Math.max(1,bandH*28));
-    const score=coverage*.7+edgeScore*.3;
-    if(!best||score>best.score)best={y:y+bandH/2,score,coverage,bandH};
-  }
-  if(!best||best.coverage<.20||best.score<.25)return null;
-  return{
-    type:'awning',y:best.y,centerX:(bounds.minX+bounds.maxX)/2,
-    confidence:Math.min(.9,.35+best.score*.55),
-    width:facadeW*.66,projection:.5+best.coverage*.45,bandHeight:best.bandH,
-    colorCoverage:best.coverage
-  };
-}
 function analyzeRoofProfile(){
   if(!contour.length||!bounds)return{type:'unknown',label:'Dachform nicht erkannt',rise:0};
   const rangeX=bounds.maxX-bounds.minX,rangeY=bounds.maxY-bounds.minY;
@@ -947,58 +857,6 @@ function addAuxiliaryViewPlane(group,slot,width,height,depth){
   mesh.name='Building_'+slot+'_Photo_Texture';mesh.userData.role='side_'+slot;mesh.renderOrder=4;group.add(mesh);
   return mesh;
 }
-function addStairDetails(group,width,height,depth){
-  if(!$('detectStairs').checked||!stairCandidate)return null;
-  const facadeW=Math.max(1,bounds.maxX-bounds.minX);
-  const stairWidth=Math.max(.85,Math.min(width*.48,width*stairCandidate.width/facadeW));
-  const count=Math.max(3,Math.min(5,stairCandidate.edgeCount));
-  const stepHeight=Math.max(.11,Math.min(.19,height*.055));
-  const treadDepth=Math.max(.24,Math.min(.42,1.35/count));
-  const run=treadDepth*count;
-  const centerX=(stairCandidate.centerX-bounds.minX)/facadeW*width;
-  const material=new THREE.MeshStandardMaterial({color:0x858d87,roughness:.94});
-  const stepGroup=new THREE.Group();stepGroup.name='Detected_Entrance_Stairs';
-  for(let i=0;i<count;i++){
-    const step=new THREE.Mesh(new THREE.BoxGeometry(stairWidth,stepHeight,treadDepth),material);
-    step.position.set(centerX,(i+.5)*stepHeight,depth+run-(i+.5)*treadDepth);
-    step.name='Stair_Step_'+(i+1);step.userData.role='stairs';step.castShadow=true;step.receiveShadow=true;
-    stepGroup.add(step);
-  }
-  const cheekMat=new THREE.MeshStandardMaterial({color:0x656d66,roughness:1});
-  for(const sign of [-1,1]){
-    const cheek=new THREE.Mesh(new THREE.BoxGeometry(.09,stepHeight*count,run),cheekMat);
-    cheek.position.set(centerX+sign*(stairWidth/2+.035),stepHeight*count/2,depth+run/2);
-    cheek.name='Stair_Cheek_'+sign;cheek.userData.role='stairs';stepGroup.add(cheek);
-  }
-  group.add(stepGroup);return{steps:count,width:stairWidth,run,confidence:stairCandidate.confidence};
-}
-function addAwningDetails(group,width,height,depth){
-  if(!$('detectAwnings').checked||!awningCandidate)return null;
-  const facadeW=Math.max(1,bounds.maxX-bounds.minX);
-  const awningWidth=Math.max(1,Math.min(width*.9,width*awningCandidate.width/facadeW));
-  const centerX=(Number(awningCandidate.centerX??((bounds.minX+bounds.maxX)/2))-bounds.minX)/facadeW*width;
-  const y=(bounds.maxY-awningCandidate.y)/Math.max(1,bounds.maxY-bounds.minY)*height;
-  const projection=Math.max(.45,Math.min(1.05,awningCandidate.projection));
-  const canopyThickness=.10,frontZ=depth+projection/2;
-  const baseMat=new THREE.MeshStandardMaterial({color:0x66766a,roughness:.82,side:THREE.DoubleSide});
-  const canopy=new THREE.Mesh(new THREE.BoxGeometry(awningWidth,canopyThickness,projection),baseMat);
-  canopy.position.set(centerX,y,frontZ);canopy.rotation.x=-.055;
-  canopy.name='Detected_Awning_Canopy';canopy.userData.role='awning';canopy.castShadow=true;group.add(canopy);
-  const stripeCount=6,stripeW=awningWidth/stripeCount;
-  for(let i=0;i<stripeCount;i++){
-    const stripe=new THREE.Mesh(new THREE.BoxGeometry(stripeW*.96,.018,projection*.98),
-      new THREE.MeshStandardMaterial({color:i%2?0xd1d3c4:0x657a68,roughness:.86}));
-    stripe.position.set(centerX-awningWidth/2+(i+.5)*stripeW,y+canopyThickness*.52,frontZ);
-    stripe.name='Awning_Stripe_'+(i+1);stripe.userData.role='awning';group.add(stripe);
-  }
-  const supportMat=new THREE.MeshStandardMaterial({color:0x454c47,roughness:.9});
-  for(const side of [-1,1]){
-    const support=new THREE.Mesh(new THREE.BoxGeometry(.055,.055,projection*.86),supportMat);
-    support.position.set(centerX+side*(awningWidth/2-.07),y-.12,frontZ-.02);
-    support.rotation.x=.18;support.name='Awning_Support_'+side;support.userData.role='awning';group.add(support);
-  }
-  return{width:awningWidth,projection,y,confidence:awningCandidate.confidence};
-}
 function applyBuildingDisplayMode(){
   if(!buildingGroup)return;
   buildingGroup.traverse(object=>{
@@ -1027,8 +885,6 @@ function buildBuilding(){
     if($('addRoof').checked)addRoofDetails(group,width,height,depth,roofInfo);
     const detectedFrames=$('detectOpenings').checked?addOpeningDetails(group,width,height,depth):[];
     const sideMeshes=['left','right','rear'].map(slot=>addAuxiliaryViewPlane(group,slot,width,height,depth)).filter(Boolean);
-    const stairsInfo=addStairDetails(group,width,height,depth);
-    const awningInfo=addAwningDetails(group,width,height,depth);
     disposeBuilding();buildingGroup=group;buildingMesh=shell;scene.add(group);
     solidMode=false;applyBuildingDisplayMode();
     const max=Math.max(width,height,depth,1);
@@ -1038,11 +894,11 @@ function buildBuilding(){
     generatedTexture=textureCanvas;
     $('solidBtn').disabled=false;$('exportBtn').disabled=false;$('webpBtn').disabled=false;
     const meshNames=[];group.traverse(o=>{if(o.isMesh)meshNames.push(o.name||o.userData.role||'mesh');});
-    setStatus('modelStatus','3D-Gebäude erstellt: '+meshNames.length+' Meshes · '+width.toFixed(2)+' × '+height.toFixed(2)+' × '+depth.toFixed(2)+' m. Front, Volumen, Sockel, Dach'+(stairsInfo?' · '+stairsInfo.steps+' Treppenstufen':'')+(awningInfo?' · Markise':'')+' und '+sideMeshes.length+' zusätzliche Ansichten.','good');
-    $('geometryStatus').textContent='Geometrie: '+roofInfo.label+' · '+detectedFrames.length+' Öffnungen · '+(stairsInfo?stairsInfo.steps+' Stufen':'keine Treppe')+' · '+(awningInfo?'Markise ergänzt':'keine Markise')+' · '+sideMeshes.length+' Seiten-/Rücktexturen.';
+    setStatus('modelStatus','3D-Gebäude erstellt: '+meshNames.length+' Meshes · '+width.toFixed(2)+' × '+height.toFixed(2)+' × '+depth.toFixed(2)+' m. Front, Volumen, Sockel, Dach und '+sideMeshes.length+' zusätzliche Ansichten.','good');
+    $('geometryStatus').textContent='Geometrie: '+roofInfo.label+' · '+detectedFrames.length+' Öffnungen · '+sideMeshes.length+' Seiten-/Rücktexturen. Keine künstlichen Treppen oder Vordächer.';
     analysisInfo={
       widthMeters:width,heightMeters:height,depthMeters:depth,
-      geometryType:'extruded multi-part volume with front/side/rear photo textures, foundation, roof, stairs and awning features',
+      geometryType:'extruded silhouette volume with front/side/rear photo textures, foundation and roof details',
       roofType:roofInfo.type,roofRiseRatio:roofInfo.rise,detectedOpenings:detectedFrames,
       stairs:stairsInfo,awning:awningInfo,
       sideViews:Object.fromEntries(Object.entries(auxiliaryViews).filter(([k,v])=>!!v).map(([k,v])=>[k,{fileName:v.fileName,bounds:v.bounds,foregroundRatio:v.foregroundRatio,aiFeatures:v.aiFeatures||[]} ])),
@@ -1092,8 +948,7 @@ function buildObj(){
     const materialName=role==='facadeTexture'?'Building_Front':role==='roof'?'Building_Roof':
       role==='foundation'?'Building_Foundation':role==='glass'?'Building_Glass':
       role==='windowFrame'?'Building_Window_Frame':role==='side_left'?'Building_Side_Left':
-      role==='side_right'?'Building_Side_Right':role==='side_rear'?'Building_Side_Rear':
-      role==='stairs'?'Building_Stairs':role==='awning'?'Building_Awning':'Building_Structure';
+      role==='side_right'?'Building_Side_Right':role==='side_rear'?'Building_Side_Rear':'Building_Structure';
     lines.push('o '+(mesh.name||role).replace(/[^a-z0-9_-]/gi,'_'),'usemtl '+materialName);
     for(let i=0;i<pos.count;i++){
       const p=new THREE.Vector3().fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld);
@@ -1122,8 +977,6 @@ async function exportBuilding(){
       'newmtl Building_Foundation\nKa 0.14 0.14 0.14\nKd 0.4 0.43 0.41\nillum 2\n',
       'newmtl Building_Glass\nKa 0.08 0.1 0.11\nKd 0.25 0.34 0.38\nillum 2\n',
       'newmtl Building_Window_Frame\nKa 0.09 0.09 0.09\nKd 0.2 0.23 0.21\nillum 2\n',
-      'newmtl Building_Stairs\nKa 0.15 0.15 0.15\nKd 0.5 0.53 0.5\nillum 2\n',
-      'newmtl Building_Awning\nKa 0.15 0.15 0.15\nKd 0.45 0.5 0.46\nillum 2\n'
     ];
     const sideMaterials={
       left:['Building_Side_Left','side-left-texture-512x512.webp'],
@@ -1156,7 +1009,6 @@ async function exportBuilding(){
       'building.mtl und building-texture-512x512.webp müssen im selben Blender-Ordner wie die OBJ-Datei liegen.\n'+
       'Alternativ GLB/LowPoly-Building.glb importieren; die GLB-Datei enthält die eingebetteten Texturen.\n'+
       'Front-, Seiten- und Rückansichtstexturen sind jeweils 512 × 512 Pixel und als WebP gespeichert.\n'+
-      'Stufen und Markisen sind heuristisch aus sichtbaren Bildkanten/Farbflächen abgeleitet und können manuell überprüft werden.\n'+
       'Die Seitenansicht schätzt die Tiefe; eine einzelne Frontaufnahme enthält keine zuverlässige Information über verdeckte Gebäudeteile.\n');
     const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:6}});
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;
