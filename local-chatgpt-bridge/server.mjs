@@ -92,9 +92,9 @@ async function codexStatus() {
     const chatgpt = /chatgpt|oauth/i.test(output);
     return {
       installed: true,
-      authenticated: result.code === 0 && chatgpt && !apiKey,
-      method: apiKey ? "api-key" : chatgpt ? "chatgpt" : result.code === 0 ? "unknown" : "signed-out",
-      message: apiKey ? "Codex verwendet einen API-Key." : chatgpt && result.code === 0 ? "ChatGPT-Konto ist verbunden." : "Noch keine ChatGPT-Anmeldung vorhanden."
+      authenticated: chatgpt && !apiKey,
+      method: apiKey ? "api-key" : chatgpt ? "chatgpt" : "unknown",
+      message: apiKey ? "Codex verwendet einen API-Key." : chatgpt ? "ChatGPT-Konto ist verbunden." : "Noch keine ChatGPT-Anmeldung vorhanden."
     };
   } catch { return { installed: true, authenticated: false, method: "signed-out", message: "Noch keine ChatGPT-Anmeldung vorhanden." }; }
 }
