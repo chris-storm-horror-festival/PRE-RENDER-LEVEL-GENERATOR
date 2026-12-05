@@ -689,17 +689,9 @@ function createTexturedShapeMesh(info,name,position,rotation,mirrorU=false){
  if(rotation)mesh.rotation.set(rotation.x||0,rotation.y||0,rotation.z||0);
  return mesh;
 }
-function faceTexture(name,mirror=false){
+function faceTexture(name){
  const source=faceData[name]?name:(name==='left'&&faceData.right?'right':name==='right'&&faceData.left?'left':null);
- if(!source)return null;
- const texture=textureFor(source);
- if(mirror||source!==name){
-  texture.wrapS=THREE.RepeatWrapping;
-  texture.repeat.x=-1;
-  texture.offset.x=1;
-  texture.needsUpdate=true;
- }
- return texture;
+ return source?textureFor(source):null;
 }
 function textureUvForFace(name,nx,ny,mirror=false){
  const data=faceData[name];
