@@ -1,0 +1,1107 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101713">
+<title>PSX 1 Assets Generator · Building Lab</title>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"}}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#101713;--panel:#17211b;--panel2:#111914;--line:#35443a;--muted:#9ba99f;--text:#e7eee8;--green:#9bc96c;--green2:#253522}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 system-ui,-apple-system,sans-serif}
+header{height:66px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;border-bottom:1px solid var(--line);background:#121a15;position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:center;gap:12px}.logo{width:34px;height:34px;background:var(--green);color:#152014;display:grid;place-items:center;font-weight:900;border-radius:4px}
+.brand small{display:block;color:#9eb36f;font-size:9px;letter-spacing:2px}.brand strong{font-size:13px;letter-spacing:1px}
+a{color:var(--green);text-decoration:none}.header-actions{display:flex;gap:8px;align-items:center}
+button,.file-button{appearance:none;border:1px solid #53634f;background:#202d24;color:#e8f0e5;padding:10px 13px;border-radius:5px;font:700 10px/1.2 system-ui;letter-spacing:.5px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:hover,.file-button:hover{border-color:var(--green);background:#2b3b2b}button.primary{background:#a2cf6d;border-color:#a2cf6d;color:#172014}button.primary:hover{background:#b4df80}
+button:disabled{opacity:.42;cursor:not-allowed}.small-btn{padding:7px 9px;font-size:9px}
+main{width:min(1500px,100%);margin:0 auto;padding:18px}
+.intro{display:flex;justify-content:space-between;align-items:end;gap:18px;margin:6px 0 16px}
+h1{font-size:clamp(20px,3vw,30px);margin:0 0 5px;letter-spacing:.4px}.intro p{margin:0;color:var(--muted);max-width:740px;font-size:12px}
+.version{color:#a7c77f;border:1px solid #47573c;padding:6px 9px;border-radius:3px;font-size:9px;white-space:nowrap}
+.workflow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0 16px}
+.step{padding:10px;background:var(--panel2);border:1px solid var(--line);color:#b4c0b7;font-size:10px}.step b{color:var(--green);margin-right:5px}
+.workspace{display:grid;grid-template-columns:minmax(320px, .92fr) minmax(360px,1.08fr);gap:12px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;min-width:0}
+.panel-head{padding:11px 13px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px}
+.panel-head strong{font-size:10px;letter-spacing:1px}.panel-body{padding:13px}
+.drop{min-height:100px;border:1px dashed #5b6d59;border-radius:6px;background:#111a14;display:grid;place-items:center;text-align:center;padding:15px;cursor:pointer}
+.drop.drag{border-color:var(--green);background:#202b20}.drop p{margin:4px 0;color:var(--muted);font-size:10px}.drop strong{font-size:12px}
+.drop input{display:none}
+.canvas-wrap{position:relative;background:repeating-conic-gradient(#1a241e 0% 25%,#121a15 0% 50%) 50%/18px 18px;border:1px solid #35443a;border-radius:5px;overflow:hidden;margin-top:10px;min-height:160px;display:grid;place-items:center}
+#imageCanvas{width:100%;height:auto;max-height:520px;object-fit:contain;display:block;touch-action:manipulation;cursor:crosshair}
+.empty{padding:30px;text-align:center;color:#8f9e93;font-size:11px;line-height:1.6}
+.field{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;margin:10px 0 4px;color:#cbd5cc;font-size:10px}
+.room-toggle-row{display:flex;align-items:center;gap:8px;font-size:10px;color:#cbd5cc;margin:8px 0}.room-toggle-row input{accent-color:var(--green)}
+.side-views{margin:12px 0;padding:10px;background:#111914;border:1px solid #35443a;border-radius:5px}
+.side-views strong{font-size:10px;letter-spacing:.8px}.side-views p{font-size:9px;color:var(--muted);margin:4px 0 8px}
+.side-view-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.side-view-slot{display:flex;flex-direction:column;gap:5px;padding:8px 6px;border:1px dashed #536550;border-radius:4px;font-size:9px;color:#cbd5cc;min-width:0}
+.side-view-slot input{width:100%;font-size:8px;color:var(--muted)}
+.side-view-slot small{color:#99ad8b;min-height:22px;line-height:1.35}
+.side-depth-hint{margin-top:8px;padding:7px;background:#1a241d;color:#b9c9b4;font-size:9px}
+@media(max-width:520px){.side-view-grid{grid-template-columns:1fr}.side-view-slot{display:grid;grid-template-columns:70px 1fr}.side-view-slot small{grid-column:1/-1}}
+.field output{color:var(--green);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--green)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}.row>*{flex:1}
+.color-dot{width:10px;height:10px;border-radius:50%;display:inline-block;border:1px solid #fff8;vertical-align:middle}
+.status{background:#101812;border:1px solid #344237;color:#afbeb2;padding:9px 10px;margin-top:10px;border-radius:4px;font-size:10px;line-height:1.5;min-height:36px}
+.status.good{border-color:#5b784a;color:#c2dea7}.status.warn{border-color:#866c3f;color:#e2c78c}.status.error{border-color:#87564b;color:#e2a99d}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:9px}
+.metric{background:#111914;border:1px solid #2c392f;padding:8px}.metric small{display:block;color:#91a096;font-size:8px;text-transform:uppercase;letter-spacing:.8px}.metric b{font-size:13px;color:#dce8dc}
+#view3d{height:450px;background:#0b100d;display:block;width:100%;touch-action:none}
+.model-footer{padding:10px 13px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;color:var(--muted);font-size:9px}
+.export-note{color:#aabd9c;font-size:9px;line-height:1.6;margin-top:9px}
+.hidden{display:none!important}
+@media(max-width:900px){.workspace{grid-template-columns:1fr}.workflow{grid-template-columns:repeat(2,1fr)}#view3d{height:360px}.intro{align-items:start;flex-direction:column}}
+@media(max-width:520px){header{padding:0 11px}.brand strong{font-size:10px}.header-actions button{padding:8px;font-size:8px}main{padding:11px}.workflow{gap:5px}.step{padding:8px;font-size:9px}#view3d{height:300px}.metrics{grid-template-columns:repeat(3,1fr)}}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style id="psx-assets-shared-theme">
+:root{color-scheme:dark;--bg:#030408;--panel:#0b1020;--line:#35496b;--muted:#a5b2ca;--text:#f2f5ff;--green:#f3d34a}
+html,body{background:#030408;color:var(--text);font-family:'VT323',monospace;font-size:20px;line-height:1.2}
+body{background-image:linear-gradient(rgba(40,70,110,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(40,70,110,.045) 1px,transparent 1px),radial-gradient(ellipse at 50% -10%,#1a2a4b 0%,#080d19 42%,#020306 78%);background-size:8px 8px,8px 8px,100% 100%}
+header{height:auto;min-height:62px;padding:10px 18px;background:rgba(3,4,8,.97);border-bottom:4px solid transparent;border-image:linear-gradient(90deg,#ed3348 0 25%,#f3d34a 25% 50%,#45bd72 50% 75%,#3987e8 75%) 1;box-shadow:0 7px 25px #000;backdrop-filter:blur(8px)}
+.brand .logo{width:36px;height:36px;border-radius:2px;background:#f3d34a;color:#10131a;box-shadow:3px 3px 0 #000;font:9px 'Press Start 2P',monospace}
+.brand small{color:#92a6c8;font:6px/1.8 'Press Start 2P',monospace;letter-spacing:.3px}
+.brand strong{font:8px/1.8 'Press Start 2P',monospace;color:#fff;letter-spacing:-.3px}
+main{max-width:1480px}
+h1,h2,h3,.panel-head strong,.step,.viewer-label,.building-progress-head{font-family:'Press Start 2P',monospace;text-transform:uppercase;letter-spacing:-.5px}
+h1{font-size:clamp(12px,2.1vw,17px);line-height:1.8;color:#fff}
+h2{font-size:9px;line-height:1.9;color:#f3d34a}
+p,.muted,label,.note,.stat,.footer,.pill,.hint,.desc,.export-note{font-family:'VT323',monospace;font-size:18px;line-height:1.2}
+.intro p,.muted,.hint{color:#aebbd2}
+.version,.tag{background:#192947;border:1px solid #405b83;border-radius:2px;color:#f3d34a;font:7px/1.7 'Press Start 2P',monospace}
+.panel,.step,.drop,.canvas-wrap,.side-views,.side-view-slot,.field,.status,.metric,.note,.building-beta,.building-progress,.road-filter-panel,.stat{background:linear-gradient(145deg,#101a2d,#070b14 72%);border:1px solid #3c5278;border-radius:2px;box-shadow:3px 3px 0 #000}
+.panel-head{border-color:#34496d}
+button,.file-button,.file,.home-link{background:#17243d;color:#eef3ff;border:1px solid #526b94;border-radius:2px;font:7px/1.8 'Press Start 2P',monospace;text-transform:uppercase;box-shadow:3px 3px 0 #000;padding:10px}
+button.primary{background:#f3d34a;border-color:#ffe98b;color:#111}
+button:hover,.file-button:hover,.file:hover,.home-link:hover{border-color:#f3d34a;background:#253d66}
+button.primary:hover{background:#ffe47a}
+input,select,textarea{background:#050914;color:#f2f5ff;border:1px solid #425a80;border-radius:2px;font:18px 'VT323',monospace}
+input[type=range]{accent-color:#f3d34a}
+.field output{color:#f3d34a}
+#view3d,.canvas-wrap{background:#050914}
+.status.good{border-color:#45bd72;color:#c5f2d5}
+.status.warn{border-color:#f3d34a;color:#ffe7a0}
+.status.error{border-color:#ed3348;color:#ffc0c5}
+@media(max-width:600px){header{padding:9px 10px}.brand strong{font-size:7px}.brand small{font-size:5px}main{padding:9px 8px 26px}button,.file-button,.file,.home-link{font-size:6px;padding:8px 5px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">PSX</div><div><small>PSX 1 ASSETS · BY KRISTIJAN.S</small><strong>BUILDING LAB</strong></div></div>
+  <div class="header-actions"><a href="./" class="small-btn">← ASSETS HUB</a><span class="version">V2 · MULTI-VIEW</span></div>
+</header>
+<main>
+  <section class="intro">
+    <div><h1>Gebäude aus einem Foto erstellen</h1>Lade Front- und Seitenfotos hoch. Der Generator analysiert die Fassadenform, Seitenansichten und sichtbare Bauteile und baut daraus ein mehrteiliges Low-Poly-Gebäude mit 512er-Texturen.</div>
+    <div class="version">2.5D MULTI-VIEW · 512 × 512 WEBP · BLENDER EXPORT</div>
+  </section>
+  <div class="workflow">
+    <div class="step"><b>01</b> Foto hochladen</div><div class="step"><b>02</b> Hintergrund erkennen</div><div class="step"><b>03</b> 3D-Silhouette + Textur</div><div class="step"><b>04</b> Exportieren</div>
+  </div>
+  <section class="workspace">
+    <div class="panel">
+      <div class="panel-head"><strong>01 · FOTO & SILHOUETTEN-ANALYSE</strong><span id="imageInfo" style="color:var(--muted);font-size:9px">Kein Bild geladen</span></div>
+      <div class="panel-body">
+        <label class="drop" id="dropZone">
+          <div><strong>＋ Gebäude-Foto auswählen</strong><p>Am besten eine möglichst gerade Frontansicht mit ruhigem Hintergrund</p><span class="file-button" style="margin-top:7px">BILD HOCHLADEN</span></div>
+          <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp">
+        </label>
+        <div class="side-views">
+          <strong>MEHRERE GEBÄUDEANSICHTEN</strong>
+          <p>Zusätzliche Fotos helfen, Gebäudetiefe und Seitenflächen realistischer aufzubauen.</p>
+          <div class="side-view-grid">
+            <label class="side-view-slot">Linke Seite<input type="file" id="leftViewInput" accept="image/png,image/jpeg,image/webp"><small id="leftViewStatus">Optionales Seitenfoto</small></label>
+            <label class="side-view-slot">Rechte Seite<input type="file" id="rightViewInput" accept="image/png,image/jpeg,image/webp"><small id="rightViewStatus">Optionales Seitenfoto</small></label>
+            <label class="side-view-slot">Rückansicht<input type="file" id="rearViewInput" accept="image/png,image/jpeg,image/webp"><small id="rearViewStatus">Optionales Rückfoto</small></label>
+          </div>
+          <div class="side-depth-hint" id="sideDepthHint">Lade eine Seitenansicht hoch, um eine zusätzliche Tiefenschätzung zu erhalten.</div>
+          <button type="button" class="small-btn" id="applySideDepthBtn" disabled style="margin-top:7px;width:100%">GESCHÄTZTE SEITENTIEFE ÜBERNEHMEN</button>
+        </div>
+        <div class="canvas-wrap" id="canvasWrap"><div class="empty" id="emptyImage">Hier erscheint dein Foto und die erkannte Gebäudekontur.</div><canvas id="imageCanvas" class="hidden"></canvas></div>
+        <div class="row">
+          <button id="autoBgBtn" class="small-btn" disabled>HINTERGRUND AUTOMATISCH ERKENNEN</button>
+          <button id="pickBgBtn" class="small-btn" disabled>HINTERGRUND ANKLICKEN</button>
+        </div>
+        <div class="field"><label for="tolerance">Hintergrund-Toleranz</label><output id="toleranceOut">48</output></div>
+        <input type="range" id="tolerance" min="12" max="110" value="48" step="2" disabled>
+        <div class="row">
+          <button id="analyzeBtn" class="primary" disabled>✦ SILHOUETTE ANALYSIEREN</button>
+          <button id="resetBgBtn" class="small-btn" disabled>HINTERGRUND ZURÜCKSETZEN</button>
+        </div>
+        <div class="row"><button id="aiAnalyzeBtn" class="primary" disabled>✧ KI-BAUTEILANALYSE · FRONT + SEITEN</button></div>
+        <div class="status" id="aiStatus">Optionale KI-Analyse: erkennt die Gebäudefläche sowie Fenster und Türen in den hochgeladenen Ansichten. Beim ersten Start wird das Modell geladen.</div>
+        <div class="status" id="analysisStatus">Lade ein Gebäudefoto hoch. Der Algorithmus erkennt den mit dem Bildrand verbundenen Hintergrund und isoliert die größte Gebäudefläche.</div>
+        <div class="metrics">
+          <div class="metric"><small>Konturpunkte</small><b id="metricPoints">–</b></div>
+          <div class="metric"><small>Silhouette</small><b id="metricArea">–</b></div>
+          <div class="metric"><small>Textur</small><b>512² WEBP</b></div>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><strong>02 · 3D-VORSCHAU</strong><span style="color:var(--muted);font-size:9px">Maus / Trackpad drehen · scrollen zoomen</span></div>
+      <canvas id="view3d"></canvas>
+      <div class="panel-body">
+        <div class="field"><label for="buildingWidth">Gebäudebreite (m)</label><output id="widthOut">8.0 m</output></div>
+        <input type="range" id="buildingWidth" min="2" max="30" value="8" step=".5">
+        <div class="field"><label for="buildingDepth">Gebäudetiefe (m)</label><output id="depthOut">1.20 m</output></div>
+        <input type="range" id="buildingDepth" min=".15" max="8" value="1.2" step=".05">
+        <label class="room-toggle-row"><input type="checkbox" id="detectOpenings" checked> Fenster und Türen als 3D-Details erkennen</label>
+        <label class="room-toggle-row"><input type="checkbox" id="addRoof" checked> Dach-/Traufdetails generieren</label>
+        <div class="status" id="geometryStatus">Geometrie-Analyse: wartet auf ein Foto.</div>
+        <div class="row">
+          <button id="generateBtn" class="primary" disabled>⬡ 3D-GEBÄUDE GENERIEREN</button>
+          <button id="solidBtn" disabled>GRAU / TEXTUR</button>
+        </div>
+        <div class="row">
+          <button id="exportBtn" class="primary" disabled>↓ BLENDER-EXPORT ZIP</button>
+          <button id="webpBtn" disabled>512 × 512 WEBP TESTEN</button>
+        </div>
+        <div class="export-note">Export: OBJ/MTL + GLB, Front-Textur 512×512 WebP sowie optionale linke/rechte Seiten- und Rücktexturen. Die Gebäudesilhouette, Dachkontur und Fenster-/Türöffnungen werden analysiert; Treppen und Vordächer werden nicht künstlich ergänzt.</div>
+        <div class="status" id="modelStatus">Noch kein Modell generiert.</div>
+      </div>
+    </div>
+  </section>
+</main>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
+
+const $=id=>document.getElementById(id);
+const sourceCanvas=document.createElement('canvas');
+const sourceCtx=sourceCanvas.getContext('2d',{willReadFrequently:true});
+const maskCanvas=document.createElement('canvas');
+const maskCtx=maskCanvas.getContext('2d',{willReadFrequently:true});
+const TEXTURE_SIZE=512;
+const textureCanvas=document.createElement('canvas');
+textureCanvas.width=TEXTURE_SIZE;textureCanvas.height=TEXTURE_SIZE;
+const textureCtx=textureCanvas.getContext('2d');
+const auxiliaryViews={left:null,right:null,rear:null};
+let estimatedSideDepth=null;
+const view=$('view3d');
+const renderer=new THREE.WebGLRenderer({canvas:view,antialias:true,alpha:false});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.setClearColor(0x0b100d,1);
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x0b100d);
+const camera=new THREE.PerspectiveCamera(38,1,.01,500);
+camera.position.set(0,4,14);
+scene.add(new THREE.HemisphereLight(0xe4eee7,0x353c35,2.1));
+const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(-5,9,7);scene.add(key);
+const fill=new THREE.DirectionalLight(0xb9cbb9,.7);fill.position.set(5,4,-4);scene.add(fill);
+const grid=new THREE.GridHelper(40,40,0x536257,0x2d3a31);grid.position.y=-.02;scene.add(grid);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,2,0);
+let uploadedImage=null,imageName='building',imageWidth=0,imageHeight=0,analysisCanvasWidth=0,analysisCanvasHeight=0;
+let imagePixels=null,foregroundMask=null,contour=[],bounds=null,bgColor=null,manualBackground=false,pickBackground=false;
+let sourceHasAlpha=false;
+let generatedTexture=null,generatedTextureBlob=null,buildingMesh=null,buildingGroup=null,solidMode=false,analysisInfo=null;
+let currentMaterial=null,currentSideMaterial=null,openingCandidates=[];
+let aiPipelinePromise=null,aiSemanticViews={front:null,left:null,right:null,rear:null},aiBuildingMask=null;
+
+function setStatus(id,message,type=''){
+  const el=$(id);el.textContent=message;el.className='status'+(type?' '+type:'');
+}
+function resizeRenderer(){
+  const rect=view.getBoundingClientRect(),w=Math.max(1,rect.width),h=Math.max(1,rect.height);
+  renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+}
+window.addEventListener('resize',resizeRenderer);resizeRenderer();
+function drawPreview(){
+  if(!uploadedImage)return;
+  const canvas=$('imageCanvas'),ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(sourceCanvas,0,0);
+  if(aiSemanticViews.front?.features?.length){
+    ctx.save();ctx.lineWidth=Math.max(2,canvas.width/420);ctx.font='bold '+Math.max(11,canvas.width/55)+'px system-ui';
+    for(const feature of aiSemanticViews.front.features){
+      const b=feature.bounds;if(!b)continue;
+      const palette={windowpane:'#86b8f1',door:'#86b8f1'};
+      const color=palette[feature.label]||'#e4e9e4';
+      ctx.strokeStyle=color;ctx.fillStyle=color;ctx.strokeRect(b.x,b.y,b.width,b.height);
+      ctx.fillText(feature.label+' '+Math.round(feature.confidence*100)+'%',b.x+3,Math.max(13,b.y-4));
+    }
+    ctx.restore();
+  }
+  if(foregroundMask){
+    const rgba=ctx.getImageData(0,0,canvas.width,canvas.height);
+    for(let i=0;i<foregroundMask.length;i++){
+      const a=foregroundMask[i]?255:0;rgba.data[i*4+3]=a;
+    }
+    ctx.putImageData(rgba,0,0);
+    if(contour.length){
+      ctx.beginPath();ctx.moveTo(contour[0].x,contour[0].y);
+      contour.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));ctx.closePath();
+      ctx.strokeStyle='#a7dc6d';ctx.lineWidth=Math.max(2,canvas.width/500);ctx.stroke();
+    }
+  }
+}
+function setLoadedImage(img,file){
+  uploadedImage=img;imageName=(file.name||'building').replace(/\.[^.]+$/,'')||'building';
+  imageWidth=img.naturalWidth;imageHeight=img.naturalHeight;
+  const scale=Math.min(1,1000/Math.max(imageWidth,imageHeight));
+  analysisCanvasWidth=Math.max(1,Math.round(imageWidth*scale));
+  analysisCanvasHeight=Math.max(1,Math.round(imageHeight*scale));
+  sourceCanvas.width=analysisCanvasWidth;sourceCanvas.height=analysisCanvasHeight;
+  maskCanvas.width=analysisCanvasWidth;maskCanvas.height=analysisCanvasHeight;
+  sourceCtx.clearRect(0,0,analysisCanvasWidth,analysisCanvasHeight);
+  sourceCtx.drawImage(img,0,0,analysisCanvasWidth,analysisCanvasHeight);
+  imagePixels=sourceCtx.getImageData(0,0,analysisCanvasWidth,analysisCanvasHeight);
+  // PNG cutouts already contain the exact foreground/background separation in their alpha channel.
+  // Detect it once and use it as authoritative data instead of running color-based background removal.
+  sourceHasAlpha=file.type==='image/png'&&imagePixels.data.some((value,index)=>index%4===3&&value<250);
+  $('imageCanvas').width=analysisCanvasWidth;$('imageCanvas').height=analysisCanvasHeight;
+  $('imageCanvas').classList.remove('hidden');$('emptyImage').classList.add('hidden');
+  $('imageInfo').textContent=imageWidth+' × '+imageHeight+' px';
+  $('tolerance').disabled=sourceHasAlpha;$('autoBgBtn').disabled=sourceHasAlpha;$('pickBgBtn').disabled=sourceHasAlpha;
+  $('analyzeBtn').disabled=false;$('resetBgBtn').disabled=sourceHasAlpha;$('aiAnalyzeBtn').disabled=false;
+  aiSemanticViews.front=null;aiBuildingMask=null;
+  $('generateBtn').disabled=true;$('exportBtn').disabled=true;$('webpBtn').disabled=true;
+  foregroundMask=null;contour=[];bounds=null;bgColor=null;manualBackground=false;pickBackground=false;generatedTexture=null;generatedTextureBlob=null;solidMode=false;
+  $('metricPoints').textContent='–';$('metricArea').textContent='–';
+  drawPreview();
+  setStatus('analysisStatus',sourceHasAlpha?'Transparente PNG erkannt. Vorhandene Alpha-Kanäle werden direkt übernommen – inklusive Zaunlücken, Toröffnungen und einzelner Bildteile. Keine Hintergrundentfernung nötig.':'Foto geladen. Hintergrund automatisch erkennen oder eine Hintergrundfarbe direkt im Bild anklicken.','good');
+  analyzeBuilding(false);
+}
+function quantizedBorderColor(data,w,h){
+  const hist=new Map(),add=(x,y)=>{
+    const i=(y*w+x)*4,r=Math.round(data[i]/24)*24,g=Math.round(data[i+1]/24)*24,b=Math.round(data[i+2]/24)*24;
+    const k=r+','+g+','+b,e=hist.get(k)||{r:0,g:0,b:0,n:0};
+    e.r+=data[i];e.g+=data[i+1];e.b+=data[i+2];e.n++;hist.set(k,e);
+  };
+  const stride=Math.max(1,Math.floor(Math.min(w,h)/140));
+  for(let x=0;x<w;x+=stride){add(x,0);add(x,h-1);}
+  for(let y=0;y<h;y+=stride){add(0,y);add(w-1,y);}
+  let best=null;for(const e of hist.values())if(!best||e.n>best.n)best=e;
+  return best?{r:best.r/best.n,g:best.g/best.n,b:best.b/best.n}:{r:255,g:255,b:255};
+}
+function segmentAuxiliaryImage(img){
+  const scale=Math.min(1,1000/Math.max(img.naturalWidth,img.naturalHeight));
+  const w=Math.max(1,Math.round(img.naturalWidth*scale)),h=Math.max(1,Math.round(img.naturalHeight*scale));
+  const input=document.createElement('canvas');input.width=w;input.height=h;
+  const ictx=input.getContext('2d',{willReadFrequently:true});ictx.drawImage(img,0,0,w,h);
+  const pixels=ictx.getImageData(0,0,w,h),data=pixels.data,bg=quantizedBorderColor(data,w,h);
+  const visited=new Uint8Array(w*h),queue=new Int32Array(w*h);let head=0,tail=0;
+  const tolerance=56;
+  const push=(x,y)=>{
+    const i=y*w+x;if(visited[i])return;const p=i*4;
+    const dist=Math.hypot(data[p]-bg.r,data[p+1]-bg.g,data[p+2]-bg.b);
+    if(dist>tolerance)return;visited[i]=1;queue[tail++]=i;
+  };
+  for(let x=0;x<w;x++){push(x,0);push(x,h-1);}
+  for(let y=0;y<h;y++){push(0,y);push(w-1,y);}
+  while(head<tail){
+    const p=queue[head++],x=p%w,y=(p/w)|0;
+    if(x>0)push(x-1,y);if(x<w-1)push(x+1,y);if(y>0)push(x,y-1);if(y<h-1)push(x,y+1);
+  }
+  const fg=new Uint8Array(w*h);let count=0;
+  for(let i=0;i<fg.length;i++)if(!visited[i]){fg[i]=1;count++;}
+  const mask=largestComponent(fg,w,h);
+  let minX=w,minY=h,maxX=-1,maxY=-1,area=0;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(mask[y*w+x]){
+    minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);area++;
+  }
+  const ratio=area/(w*h);
+  if(maxX<=minX||maxY<=minY||ratio<.015||ratio>.985)
+    throw new Error('Seitenfoto konnte nicht sauber vom Hintergrund getrennt werden. Bitte eine klarere Seitenansicht oder einen gleichmäßigeren Hintergrund verwenden.');
+  const cropW=maxX-minX+1,cropH=maxY-minY+1,size=TEXTURE_SIZE,margin=24;
+  const fit=Math.min((size-margin*2)/cropW,(size-margin*2)/cropH);
+  const drawW=cropW*fit,drawH=cropH*fit,offsetX=(size-drawW)/2,offsetY=(size-drawH)/2;
+  const canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;
+  const ctx=canvas.getContext('2d');
+  ctx.drawImage(input,minX,minY,cropW,cropH,offsetX,offsetY,drawW,drawH);
+  const alpha=ctx.createImageData(size,size);
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const sx=Math.max(0,Math.min(w-1,Math.round(minX+(x-offsetX)/fit)));
+    const sy=Math.max(0,Math.min(h-1,Math.round(minY+(y-offsetY)/fit)));
+    const a=mask[sy*w+sx]?255:0;alpha.data[(y*size+x)*4+3]=a;
+  }
+  const maskCanvas=document.createElement('canvas');maskCanvas.width=size;maskCanvas.height=size;
+  maskCanvas.getContext('2d').putImageData(alpha,0,0);
+  ctx.globalCompositeOperation='destination-in';ctx.drawImage(maskCanvas,0,0);ctx.globalCompositeOperation='source-over';
+  return{canvas,bounds:{minX,minY,maxX,maxY,width:cropW,height:cropH},sourceSize:{width:img.naturalWidth,height:img.naturalHeight},analysisSize:{width:w,height:h},textureLayout:{offsetX,offsetY,drawW,drawH},foregroundRatio:ratio,background:bg};
+}
+async function loadAuxiliaryView(slot,file){
+  const statusId=slot+'ViewStatus';
+  try{
+    const url=URL.createObjectURL(file);
+    let img;
+    try{
+      img=await new Promise((resolve,reject)=>{
+        const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(new Error('Bild konnte nicht geöffnet werden.'));image.src=url;
+      });
+    }finally{URL.revokeObjectURL(url);}
+    const prepared=segmentAuxiliaryImage(img);
+    auxiliaryViews[slot]={...prepared,fileName:file.name,canvas:prepared.canvas,image:img};
+    aiSemanticViews[slot]=null;
+    $(statusId).textContent='Erkannt · '+prepared.bounds.width+'×'+prepared.bounds.height+' px';
+    updateSideDepthEstimate();
+    setStatus('geometryStatus',slot==='rear'?'Rückansicht erkannt und als eigene Textur vorbereitet.':'Seitenansicht erkannt und als eigene Textur vorbereitet.','good');
+  }catch(error){
+    auxiliaryViews[slot]=null;$(statusId).textContent='Analyse fehlgeschlagen';
+    setStatus('geometryStatus',slot+'-Ansicht: '+error.message,'warn');
+  }
+}
+function updateSideDepthEstimate(){
+  const view=auxiliaryViews.left||auxiliaryViews.right;
+  const button=$('applySideDepthBtn'),hint=$('sideDepthHint');
+  if(!view||!bounds){estimatedSideDepth=null;button.disabled=true;hint.textContent='Lade eine Seitenansicht hoch, um eine zusätzliche Tiefenschätzung zu erhalten.';return;}
+  const facadeWidth=Math.max(1,bounds.maxX-bounds.minX),facadeHeight=Math.max(1,bounds.maxY-bounds.minY);
+  const realHeight=(Number($('buildingWidth').value)||8)*facadeHeight/facadeWidth;
+  estimatedSideDepth=Math.max(.15,Math.min(8,realHeight*view.bounds.width/Math.max(1,view.bounds.height)));
+  hint.textContent='Seitensilhouette analysiert · geschätzte Tiefe ca. '+estimatedSideDepth.toFixed(2)+' m (aus Seitenfoto und Frontmaßstab).';
+  button.disabled=false;
+}
+for(const slot of ['left','right','rear']){
+  $(''+slot+'ViewInput').addEventListener('change',event=>{
+    const file=event.target.files?.[0];if(file)loadAuxiliaryView(slot,file);
+  });
+}
+$('applySideDepthBtn').addEventListener('click',()=>{
+  if(estimatedSideDepth===null)return;
+  $('buildingDepth').value=Math.max(.15,Math.min(8,estimatedSideDepth)).toFixed(2);
+  $('depthOut').textContent=Number($('buildingDepth').value).toFixed(2)+' m';
+  setStatus('geometryStatus','Seitentiefe aus Seitenfoto übernommen: '+$('buildingDepth').value+' m.','good');
+});
+$('fileInput').addEventListener('change',event=>{
+  const file=event.target.files?.[0];if(!file)return;
+  const url=URL.createObjectURL(file),img=new Image();
+  img.onload=()=>{setLoadedImage(img,file);URL.revokeObjectURL(url);};
+  img.onerror=()=>{URL.revokeObjectURL(url);setStatus('analysisStatus','Das Bild konnte nicht geladen werden.','error');};
+  img.src=url;
+});
+const drop=$('dropZone');
+drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('drag');});
+drop.addEventListener('dragleave',()=>drop.classList.remove('drag'));
+drop.addEventListener('drop',e=>{
+  e.preventDefault();drop.classList.remove('drag');
+  const file=[...(e.dataTransfer?.files||[])].find(f=>/^image\/(png|jpeg|webp)$/.test(f.type));
+  if(!file)return;const dt=new DataTransfer();dt.items.add(file);$('fileInput').files=dt.files;$('fileInput').dispatchEvent(new Event('change'));
+});
+function colorAt(x,y){
+  const px=Math.max(0,Math.min(analysisCanvasWidth-1,Math.round(x)));
+  const py=Math.max(0,Math.min(analysisCanvasHeight-1,Math.round(y)));
+  const i=(py*analysisCanvasWidth+px)*4,d=imagePixels.data;
+  return {r:d[i],g:d[i+1],b:d[i+2]};
+}
+function colorDistance(a,b){return Math.sqrt((a.r-b.r)**2+(a.g-b.g)**2+(a.b-b.b)**2);}
+function getDominantBorderColor(){
+  const w=analysisCanvasWidth,h=analysisCanvasHeight,d=imagePixels.data,hist=new Map();
+  const add=(x,y)=>{
+    const i=(y*w+x)*4;
+    const r=Math.round(d[i]/24)*24,g=Math.round(d[i+1]/24)*24,b=Math.round(d[i+2]/24)*24;
+    const key=r+','+g+','+b,entry=hist.get(key)||{r:0,g:0,b:0,n:0};
+    entry.r+=d[i];entry.g+=d[i+1];entry.b+=d[i+2];entry.n++;hist.set(key,entry);
+  };
+  const stride=Math.max(1,Math.floor(Math.min(w,h)/140));
+  for(let x=0;x<w;x+=stride){add(x,0);if(h>1)add(x,h-1);}
+  for(let y=0;y<h;y+=stride){add(0,y);if(w>1)add(w-1,y);}
+  let best=null;for(const e of hist.values())if(!best||e.n>best.n)best=e;
+  return best?{r:best.r/best.n,g:best.g/best.n,b:best.b/best.n}:{r:255,g:255,b:255};
+}
+function floodBackgroundMask(background,tolerance){
+  const w=analysisCanvasWidth,h=analysisCanvasHeight,n=w*h,data=imagePixels.data;
+  const visited=new Uint8Array(n),queue=new Int32Array(n);let head=0,tail=0;
+  const push=(x,y)=>{
+    const index=y*w+x;if(visited[index])return;
+    const p=index*4,c={r:data[p],g:data[p+1],b:data[p+2]};
+    if(colorDistance(c,background)>tolerance)return;
+    visited[index]=1;queue[tail++]=index;
+  };
+  for(let x=0;x<w;x++){push(x,0);push(x,h-1);}
+  for(let y=0;y<h;y++){push(0,y);push(w-1,y);}
+  while(head<tail){
+    const i=queue[head++],x=i%w,y=(i/w)|0;
+    if(x>0)push(x-1,y);if(x<w-1)push(x+1,y);
+    if(y>0)push(x,y-1);if(y<h-1)push(x,y+1);
+  }
+  const fg=new Uint8Array(n);for(let i=0;i<n;i++)if(!visited[i])fg[i]=1;
+  return largestComponent(fg,w,h);
+}
+function largestComponent(mask,w,h){
+  const seen=new Uint8Array(mask.length),queue=new Int32Array(mask.length);
+  let largest=null,largestCount=0;
+  for(let i=0;i<mask.length;i++){
+    if(!mask[i]||seen[i])continue;
+    let head=0,tail=0;queue[tail++]=i;seen[i]=1;
+    while(head<tail){
+      const p=queue[head++],x=p%w,y=(p/w)|0;
+      const test=q=>{if(mask[q]&&!seen[q]){seen[q]=1;queue[tail++]=q;}};
+      if(x>0)test(p-1);if(x<w-1)test(p+1);if(y>0)test(p-w);if(y<h-1)test(p+w);
+    }
+    if(tail>largestCount){largestCount=tail;largest=queue.slice(0,tail);}
+  }
+  const out=new Uint8Array(mask.length);if(largest)for(const i of largest)out[i]=1;
+  return out;
+}
+const dirs=[{x:0,y:-1},{x:1,y:-1},{x:1,y:0},{x:1,y:1},{x:0,y:1},{x:-1,y:1},{x:-1,y:0},{x:-1,y:-1}];
+function traceContour(mask,w,h){
+  let start=null;
+  for(let y=0;y<h&&!start;y++)for(let x=0;x<w;x++){
+    const i=y*w+x;if(!mask[i])continue;
+    if(x===0||y===0||!mask[i-1]||!mask[i-w]){start={x,y};break;}
+  }
+  if(!start)return[];
+  let p={...start},back={x:start.x-1,y:start.y},firstNext=null;
+  const points=[],maxSteps=Math.min(w*h,300000);
+  for(let step=0;step<maxSteps;step++){
+    let backIndex=dirs.findIndex(d=>p.x+d.x===back.x&&p.y+d.y===back.y);
+    if(backIndex<0)backIndex=6;
+    let found=null,newBack=null;
+    for(let k=1;k<=8;k++){
+      const di=(backIndex+k)%8,d=dirs[di],x=p.x+d.x,y=p.y+d.y;
+      if(x<0||y<0||x>=w||y>=h)continue;
+      if(mask[y*w+x]){
+        found={x,y};
+        const prev=dirs[(di+7)%8];newBack={x:p.x+prev.x,y:p.y+prev.y};break;
+      }
+    }
+    if(!found)break;
+    if(!firstNext)firstNext={...found};
+    else if(p.x===start.x&&p.y===start.y&&found.x===firstNext.x&&found.y===firstNext.y)break;
+    points.push(p);p=found;back=newBack;
+  }
+  return points;
+}
+function simplifyContour(points,tolerance=2.5){
+  if(points.length<4)return points;
+  const sq=tolerance*tolerance;
+  function simplify(start,end,out){
+    let max=sq,index=-1;
+    const a=points[start],b=points[end],dx=b.x-a.x,dy=b.y-a.y,len=dx*dx+dy*dy;
+    for(let i=start+1;i<end;i++){
+      const p=points[i],t=len?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/len)):0;
+      const ex=a.x+t*dx,ey=a.y+t*dy,dist=(p.x-ex)**2+(p.y-ey)**2;
+      if(dist>max){max=dist;index=i;}
+    }
+    if(index>=0){simplify(start,index,out);out.push(points[index]);simplify(index,end,out);}
+  }
+  const out=[points[0]];simplify(0,points.length-1,out);out.push(points[points.length-1]);
+  return out.filter((p,i)=>i===0||Math.hypot(p.x-out[i-1].x,p.y-out[i-1].y)>1.5);
+}
+function calculateBounds(points){
+  return{minX:Math.min(...points.map(p=>p.x)),maxX:Math.max(...points.map(p=>p.x)),
+    minY:Math.min(...points.map(p=>p.y)),maxY:Math.max(...points.map(p=>p.y))};
+}
+function updateBgFromBorder(){bgColor=getDominantBorderColor();manualBackground=false;}
+function analyzeBuilding(showMessage=true){
+  if(!imagePixels)return;
+  let maskSource='Hintergrundmaske';
+  if(sourceHasAlpha&&!aiBuildingMask){
+    const data=imagePixels.data,n=analysisCanvasWidth*analysisCanvasHeight;
+    foregroundMask=new Uint8Array(n);let minX=analysisCanvasWidth,minY=analysisCanvasHeight,maxX=-1,maxY=-1;
+    for(let i=0;i<n;i++){
+      const alpha=data[i*4+3];
+      if(alpha>16){foregroundMask[i]=1;const x=i%analysisCanvasWidth,y=(i/analysisCanvasWidth)|0;minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);}
+    }
+    if(maxX<minX||maxY<minY){setStatus('analysisStatus','Die PNG enthält keine sichtbaren Pixel.','warn');$('generateBtn').disabled=true;return false;}
+    bounds={minX,maxX,minY,maxY};
+    contour=simplifyContour(traceContour(foregroundMask,analysisCanvasWidth,analysisCanvasHeight),Math.max(1.5,Math.min(5,Math.min(analysisCanvasWidth,analysisCanvasHeight)/260)));
+    maskSource='Originaler PNG-Alpha-Kanal (alle getrennten Bildteile und transparenten Öffnungen erhalten)';
+  }else{
+    if(!bgColor||!manualBackground)updateBgFromBorder();
+    const tolerance=Number($('tolerance').value)||48;
+    foregroundMask=aiBuildingMask||floodBackgroundMask(bgColor,tolerance);
+    maskSource=aiBuildingMask?'KI-Gebäudemaske':'Hintergrundmaske';
+  }
+  let area=0;for(const v of foregroundMask)area+=v;
+  const ratio=area/foregroundMask.length;
+  if(ratio<.003||ratio>.94){
+    contour=[];bounds=null;drawPreview();
+    $('generateBtn').disabled=true;
+    setStatus('analysisStatus','Keine verlässliche Gebäudesilhouette gefunden. Klicke „Hintergrund anklicken“ und wähle Himmel oder Hintergrund direkt im Foto. Danach Toleranz anpassen.','warn');
+    $('metricPoints').textContent='–';$('metricArea').textContent=(ratio*100).toFixed(1)+'%';
+    return false;
+  }
+  if(!sourceHasAlpha||aiBuildingMask){
+    const raw=traceContour(foregroundMask,analysisCanvasWidth,analysisCanvasHeight);
+    contour=simplifyContour(raw,Math.max(1.5,Math.min(5,Math.min(analysisCanvasWidth,analysisCanvasHeight)/260)));
+    bounds=contour.length>=3?calculateBounds(contour):null;
+  }else if(contour.length<3){
+    setStatus('analysisStatus','Die transparenten Bildteile konnten nicht als Kontur gelesen werden.','error');$('generateBtn').disabled=true;return false;
+  }
+  if(!bounds||contour.length<3){
+    setStatus('analysisStatus','Die Kontur konnte nicht geschlossen werden. Bitte Hintergrundfarbe manuell wählen.','error');
+    $('generateBtn').disabled=true;return false;
+  }
+  // Reject a nearly full-frame mask: it almost always means background selection missed.
+  $('metricPoints').textContent=String(contour.length);
+  $('metricArea').textContent=(ratio*100).toFixed(1)+'%';
+  $('generateBtn').disabled=false;
+  updateSideDepthEstimate();
+  openingCandidates=detectFacadeOpenings();
+  applySemanticFrontResults();
+  const roofInfo=analyzeRoofProfile();
+  const detailText=[roofInfo.label,openingCandidates.length+' Öffnungskandidaten'].join(' · ');
+  const backgroundText=sourceHasAlpha&&!aiBuildingMask?'PNG-Transparenz direkt übernommen. ':'Hintergrund erkannt: RGB '+Math.round(bgColor.r)+', '+Math.round(bgColor.g)+', '+Math.round(bgColor.b)+'. ';
+  setStatus('analysisStatus',backgroundText+maskSource+' · Silhouette gefunden: '+contour.length+' Konturpunkte. '+detailText+'.','good');
+  $('geometryStatus').textContent='Analyse: '+detailText+'.';
+  drawPreview();return true;
+}
+$('autoBgBtn').addEventListener('click',()=>{manualBackground=false;updateBgFromBorder();analyzeBuilding();});
+$('pickBgBtn').addEventListener('click',()=>{
+  if(!uploadedImage)return;pickBackground=true;
+  $('pickBgBtn').textContent='JETZT HINTERGRUND IM FOTO ANKLICKEN';
+  setStatus('analysisStatus','Klicke im Foto auf den Hintergrund, zum Beispiel den Himmel neben dem Gebäude.','warn');
+});
+$('imageCanvas').addEventListener('click',event=>{
+  if(!pickBackground||!imagePixels)return;
+  const r=event.currentTarget.getBoundingClientRect();
+  const x=(event.clientX-r.left)/r.width*analysisCanvasWidth,y=(event.clientY-r.top)/r.height*analysisCanvasHeight;
+  bgColor=colorAt(x,y);manualBackground=true;pickBackground=false;
+  $('pickBgBtn').textContent='HINTERGRUND ANKLICKEN';analyzeBuilding();
+});
+$('tolerance').addEventListener('input',()=>{
+  $('toleranceOut').textContent=$('tolerance').value;
+});
+$('tolerance').addEventListener('change',()=>{if(imagePixels)analyzeBuilding();});
+$('analyzeBtn').addEventListener('click',()=>analyzeBuilding());
+const AI_MODEL_ID='Xenova/segformer-b0-finetuned-ade-512-512';
+async function getBuildingSegmenter(){
+  if(!aiPipelinePromise){
+    aiPipelinePromise=(async()=>{
+      const mod=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
+      return await mod.pipeline('image-segmentation',AI_MODEL_ID);
+    })().catch(error=>{aiPipelinePromise=null;throw error;});
+  }
+  return aiPipelinePromise;
+}
+function getRawMaskBounds(rawMask,targetW,targetH){
+  const mw=Number(rawMask?.width),mh=Number(rawMask?.height),data=rawMask?.data;
+  if(!mw||!mh||!data?.length)return null;
+  const channels=Number(rawMask.channels)||Math.max(1,Math.round(data.length/(mw*mh)));
+  let minX=mw,minY=mh,maxX=-1,maxY=-1,area=0;
+  const threshold=96;
+  for(let y=0;y<mh;y++)for(let x=0;x<mw;x++){
+    const i=(y*mw+x)*channels;
+    let value=data[i]||0;
+    if(channels>=3)value=Math.max(data[i],data[i+1],data[i+2]);
+    if(value<threshold)continue;
+    minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);area++;
+  }
+  if(maxX<minX||maxY<minY)return null;
+  const sx=targetW/mw,sy=targetH/mh;
+  return{x:minX*sx,y:minY*sy,width:(maxX-minX+1)*sx,height:(maxY-minY+1)*sy,area,maskWidth:mw,maskHeight:mh};
+}
+function buildAIBuildingMask(segments,targetW,targetH){
+  const wanted=new Set(['building','house','skyscraper','wall']);
+  const candidates=(segments||[]).filter(s=>wanted.has(String(s.label||'').trim().toLowerCase())&&s.mask?.data?.length);
+  if(!candidates.length)return null;
+  const combined=new Uint8Array(targetW*targetH);
+  for(const segment of candidates){
+    const mask=segment.mask,mw=mask.width,mh=mask.height,data=mask.data;
+    const channels=Number(mask.channels)||Math.max(1,Math.round(data.length/(mw*mh)));
+    for(let y=0;y<targetH;y++){
+      const sy=Math.min(mh-1,Math.floor(y*mh/targetH));
+      for(let x=0;x<targetW;x++){
+        const sx=Math.min(mw-1,Math.floor(x*mw/targetW)),i=(sy*mw+sx)*channels;
+        let value=data[i]||0;
+        if(channels>=3)value=Math.max(data[i],data[i+1],data[i+2]);
+        if(value>=96)combined[y*targetW+x]=1;
+      }
+    }
+  }
+  let total=0;for(const value of combined)total+=value;
+  const ratio=total/(targetW*targetH);
+  if(ratio<.015||ratio>.92)return null;
+  const largest=largestComponent(combined,targetW,targetH);
+  let largestCount=0;for(const value of largest)largestCount+=value;
+  return largestCount/(targetW*targetH)>.01?largest:null;
+}
+function applySemanticFrontResults(){
+  const result=aiSemanticViews.front;if(!result?.features?.length)return;
+  const semanticOpenings=result.features
+    .filter(f=>['windowpane','door'].includes(f.label))
+    .sort((a,b)=>b.area-a.area)
+    .map(f=>({
+      x:f.bounds.x,y:f.bounds.y,width:f.bounds.width,height:f.bounds.height,
+      area:f.area,confidence:f.confidence,source:'ai',kind:f.label
+    }));
+  if(semanticOpenings.length){
+    const existing=openingCandidates||[];
+    for(const item of semanticOpenings){
+      const overlap=existing.some(e=>{
+        const ix=Math.max(0,Math.min(e.x+e.width,item.x+item.width)-Math.max(e.x,item.x));
+        const iy=Math.max(0,Math.min(e.y+e.height,item.y+item.height)-Math.max(e.y,item.y));
+        return ix*iy/Math.max(1,Math.min(e.width*e.height,item.width*item.height))>.45;
+      });
+      if(!overlap)existing.push(item);
+    }
+    openingCandidates=existing.slice(0,24);
+  }
+}
+async function runBuildingAIAnalysis(){
+  if(!uploadedImage){setStatus('aiStatus','Bitte zuerst ein Frontfoto hochladen.','warn');return;}
+  const button=$('aiAnalyzeBtn');button.disabled=true;button.textContent='KI-ANALYSE LÄUFT …';
+  const collected={};let frontSegments=[];
+  try{
+    setStatus('aiStatus','Lade Segmentierungsmodell '+AI_MODEL_ID+' … Beim ersten Start werden etwa 28 MB Modellgewichte heruntergeladen.','warn');
+    const segmenter=await getBuildingSegmenter();
+    const images=[{key:'front',image:uploadedImage,width:analysisCanvasWidth,height:analysisCanvasHeight}];
+    for(const key of ['left','right','rear']){
+      const view=auxiliaryViews[key];if(view?.image)images.push({key,image:view.image,width:view.analysisSize?.width||1000,height:view.analysisSize?.height||1000});
+    }
+    for(let i=0;i<images.length;i++){
+      const item=images[i];
+      setStatus('aiStatus','KI analysiert '+(item.key==='front'?'Frontansicht':item.key==='left'?'linke Seite':item.key==='right'?'rechte Seite':'Rückansicht')+' ('+(i+1)+'/'+images.length+') …');
+      const inputCanvas=document.createElement('canvas');
+      inputCanvas.width=Math.max(1,Math.round(item.width));
+      inputCanvas.height=Math.max(1,Math.round(item.height));
+      const inputContext=inputCanvas.getContext('2d',{willReadFrequently:true});
+      if(!inputContext)throw new Error('Canvas für die KI-Bildanalyse konnte nicht erstellt werden.');
+      inputContext.drawImage(item.image,0,0,inputCanvas.width,inputCanvas.height);
+      const raw=await segmenter(inputCanvas);
+      if(item.key==='front')frontSegments=raw;
+      const known=new Set(['building','house','wall','windowpane','door']);
+      const features=[];
+      for(const segment of raw||[]){
+        const label=String(segment.label||'').trim().toLowerCase();
+        if(!known.has(label))continue;
+        const bounds=getRawMaskBounds(segment.mask,item.width,item.height);if(!bounds)continue;
+        const confidence=Number.isFinite(Number(segment.score))?Number(segment.score):.72;
+        if(bounds.area<Math.max(20,item.width*item.height*.00012))continue;
+        features.push({label,confidence,bounds,area:bounds.area});
+      }
+      collected[item.key]={view:item.key,features,model:AI_MODEL_ID,analyzedAt:new Date().toISOString()};
+      if(item.key!=='front'&&auxiliaryViews[item.key])auxiliaryViews[item.key].aiFeatures=features;
+    }
+    aiSemanticViews={...aiSemanticViews,...collected};
+    const frontRaw=collected.front;
+    // The full semantic masks are held during inference and converted to a compact
+    // building-only mask before they are released from memory.
+    aiBuildingMask=buildAIBuildingMask(frontSegments||[],analysisCanvasWidth,analysisCanvasHeight);
+    applySemanticFrontResults();
+    analyzeBuilding(false);
+    drawPreview();
+    const summaries=Object.entries(collected).map(([key,v])=>
+      (key==='front'?'Front':key==='left'?'Links':key==='right'?'Rechts':'Hinten')+': '+v.features.map(f=>f.label).join(', ')
+    );
+    const found=collected.front?.features||[];
+    setStatus('aiStatus','KI-Analyse abgeschlossen. '+summaries.join(' · '),'good');
+    const detailText=found.length?found.map(f=>f.label+' '+Math.round(f.confidence*100)+'%').join(' · '):'Keine der Architekturklassen sicher erkannt';
+    setStatus('analysisStatus','KI-Semantik: '+detailText+'. Prüfe die farbigen Markierungsrahmen und generiere anschließend das Gebäude.');
+    $('geometryStatus').textContent='KI-Analyse: '+Object.values(collected).reduce((n,v)=>n+v.features.length,0)+' erkannte Klassen über '+images.length+' Ansichten.';
+  }catch(error){
+    console.error('Building semantic segmentation failed',error);
+    setStatus('aiStatus','KI-Analyse fehlgeschlagen: '+error.message+' · Die normale Silhouettenanalyse bleibt verfügbar.','error');
+  }finally{button.disabled=false;button.textContent='✧ KI-BAUTEILANALYSE · FRONT + SEITEN';}
+}
+$('aiAnalyzeBtn').addEventListener('click',runBuildingAIAnalysis);
+
+$('resetBgBtn').addEventListener('click',()=>{manualBackground=false;updateBgFromBorder();analyzeBuilding();});
+
+function createTexture(){
+  if(!foregroundMask||!bounds||!contour.length)throw new Error('Zuerst eine Gebäudesilhouette analysieren.');
+  const cropW=bounds.maxX-bounds.minX+1,cropH=bounds.maxY-bounds.minY+1;
+  if(cropW<2||cropH<2)throw new Error('Die erkannte Gebäudefläche ist zu klein.');
+  textureCtx.clearRect(0,0,TEXTURE_SIZE,TEXTURE_SIZE);
+  const scale=Math.min((TEXTURE_SIZE-32)/cropW,(TEXTURE_SIZE-32)/cropH),drawW=cropW*scale,drawH=cropH*scale;
+  const offsetX=(TEXTURE_SIZE-drawW)/2,offsetY=(TEXTURE_SIZE-drawH)/2;
+  const sourceCrop=document.createElement('canvas');sourceCrop.width=TEXTURE_SIZE;sourceCrop.height=TEXTURE_SIZE;
+  const sctx=sourceCrop.getContext('2d');
+  sctx.drawImage(sourceCanvas,bounds.minX,bounds.minY,cropW,cropH,offsetX,offsetY,drawW,drawH);
+  const mask=document.createElement('canvas');mask.width=TEXTURE_SIZE;mask.height=TEXTURE_SIZE;
+  const mctx=mask.getContext('2d');
+  const path=[];
+  contour.forEach(p=>path.push({x:offsetX+(p.x-bounds.minX)*scale,y:offsetY+(p.y-bounds.minY)*scale}));
+  mctx.beginPath();mctx.moveTo(path[0].x,path[0].y);path.slice(1).forEach(p=>mctx.lineTo(p.x,p.y));mctx.closePath();
+  mctx.fillStyle='#fff';mctx.fill();
+  // Keep the full component mask at the same crop/scale, so texture alpha
+  // remains pixel accurate, including tiny roof and façade notches.
+  const sourceMask=document.createElement('canvas');sourceMask.width=TEXTURE_SIZE;sourceMask.height=TEXTURE_SIZE;
+  const sm=sourceMask.getContext('2d');
+  const maskPixels=sm.createImageData(analysisCanvasWidth,analysisCanvasHeight);
+  for(let i=0;i<foregroundMask.length;i++){const j=i*4;maskPixels.data[j]=255;maskPixels.data[j+1]=255;maskPixels.data[j+2]=255;maskPixels.data[j+3]=foregroundMask[i]?255:0;}
+  const full=document.createElement('canvas');full.width=analysisCanvasWidth;full.height=analysisCanvasHeight;
+  full.getContext('2d').putImageData(maskPixels,0,0);
+  sm.drawImage(full,bounds.minX,bounds.minY,cropW,cropH,offsetX,offsetY,drawW,drawH);
+  textureCtx.drawImage(sourceCrop,0,0);
+  textureCtx.globalCompositeOperation='destination-in';textureCtx.drawImage(sourceMask,0,0);
+  textureCtx.globalCompositeOperation='source-over';
+  const imageData=textureCtx.getImageData(0,0,TEXTURE_SIZE,TEXTURE_SIZE);
+  // Preserve antialias edges by using a binary alpha mask but slightly soften
+  // the hard one-pixel contour using a simple 3x3 average.
+  for(let i=3;i<imageData.data.length;i+=4) if(imageData.data[i]<16)imageData.data[i]=0;
+  textureCtx.putImageData(imageData,0,0);
+  return{scale,drawW,drawH,offsetX,offsetY,width:cropW,height:cropH};
+}
+function disposeBuilding(){
+  if(buildingGroup){
+    scene.remove(buildingGroup);
+    buildingGroup.traverse(o=>{
+      if(!o.isMesh)return;
+      o.geometry?.dispose();
+      if(Array.isArray(o.material))o.material.forEach(m=>{m.map?.dispose();m.dispose();});
+      else{o.material?.map?.dispose();o.material?.dispose();}
+    });
+  }
+  buildingGroup=null;buildingMesh=null;
+}
+
+function modelPointToMeters(point,width,height){
+  return {
+    x:(point.x-bounds.minX)/(bounds.maxX-bounds.minX||1)*width,
+    y:(bounds.maxY-point.y)/(bounds.maxY-bounds.minY||1)*height
+  };
+}
+function makeFacadeShape(width,height){
+  const shape=new THREE.Shape();
+  contour.forEach((p,i)=>{
+    const m=modelPointToMeters(p,width,height);
+    if(i===0)shape.moveTo(m.x,m.y);else shape.lineTo(m.x,m.y);
+  });
+  shape.closePath();return shape;
+}
+function addFacadeTexture(group,shape,layout,width,height,depth){
+  const geometry=new THREE.ShapeGeometry(shape,1);
+  const position=geometry.getAttribute('position'),uv=new Float32Array(position.count*2);
+  for(let i=0;i<position.count;i++){
+    const x=Math.max(0,Math.min(1,position.getX(i)/width));
+    const y=Math.max(0,Math.min(1,position.getY(i)/height));
+    uv[i*2]=(layout.offsetX+x*layout.drawW)/TEXTURE_SIZE;
+    uv[i*2+1]=1-(layout.offsetY+(1-y)*layout.drawH)/TEXTURE_SIZE;
+  }
+  geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  geometry.computeVertexNormals();
+  const texture=new THREE.CanvasTexture(textureCanvas);
+  texture.colorSpace=THREE.SRGBColorSpace;texture.needsUpdate=true;
+  const material=new THREE.MeshBasicMaterial({map:texture,transparent:true,alphaTest:.015,side:THREE.DoubleSide,depthWrite:false});
+  const mesh=new THREE.Mesh(geometry,material);
+  mesh.position.z=depth+.025;mesh.renderOrder=5;mesh.name='Building_Front_Photo_Texture';
+  mesh.userData.role='facadeTexture';group.add(mesh);return mesh;
+}
+function addAlphaFacadeTexture(group,width,height,depth,layout){
+  // Keep the PNG's alpha holes open while making the depth slider visibly affect the model.
+  // A small stack of alpha-textured planes creates a layered cutout volume without filling fence gaps.
+  const geometry=new THREE.PlaneGeometry(width,height);
+  const uv=geometry.getAttribute('uv');
+  for(let i=0;i<uv.count;i++){
+    const u=uv.getX(i),v=uv.getY(i);
+    uv.setXY(i,(layout.offsetX+u*layout.drawW)/TEXTURE_SIZE,
+      1-(layout.offsetY+(1-v)*layout.drawH)/TEXTURE_SIZE);
+  }
+  uv.needsUpdate=true;
+  const texture=new THREE.CanvasTexture(textureCanvas);texture.colorSpace=THREE.SRGBColorSpace;texture.needsUpdate=true;
+  const material=new THREE.MeshBasicMaterial({map:texture,transparent:true,alphaTest:.01,side:THREE.DoubleSide,depthWrite:true});
+  const layers=Math.max(2,Math.min(16,Math.ceil(depth*3)+1));
+  for(let i=0;i<layers;i++){
+    const z=.025+(depth*i/(layers-1));
+    const mesh=new THREE.Mesh(geometry,material);
+    mesh.position.set(width/2,height/2,z);
+    mesh.name=i===0?'Building_Transparent_PNG_Facade':'Building_Transparent_PNG_Depth_'+i;
+    mesh.userData.role='facadeTexture';mesh.renderOrder=5+i;group.add(mesh);
+  }
+  return group.children.find(child=>child.name==='Building_Transparent_PNG_Facade');
+}
+function detectFacadeOpenings(){
+  if(!foregroundMask||!imagePixels||!bounds)return[];
+  const w=analysisCanvasWidth,h=analysisCanvasHeight,d=imagePixels.data;
+  const x0=Math.max(0,Math.floor(bounds.minX)),x1=Math.min(w-1,Math.ceil(bounds.maxX));
+  const y0=Math.max(0,Math.floor(bounds.minY)),y1=Math.min(h-1,Math.ceil(bounds.maxY));
+  const roiW=x1-x0+1,roiH=y1-y0+1,area=roiW*roiH;
+  const samples=[];
+  const stride=Math.max(1,Math.floor(Math.sqrt(area/4500)));
+  for(let y=y0+Math.floor(roiH*.12);y<y1-roiH*.04;y+=stride){
+    for(let x=x0+Math.floor(roiW*.04);x<x1-roiW*.04;x+=stride){
+      if(!foregroundMask[y*w+x])continue;
+      const i=(y*w+x)*4;
+      samples.push(.2126*d[i]+.7152*d[i+1]+.0722*d[i+2]);
+    }
+  }
+  if(samples.length<30)return[];
+  samples.sort((a,b)=>a-b);
+  const threshold=Math.max(42,Math.min(112,samples[Math.floor(samples.length*.19)]+13));
+  const binary=new Uint8Array(area),seen=new Uint8Array(area),queue=new Int32Array(area);
+  for(let y=0;y<roiH;y++)for(let x=0;x<roiW;x++){
+    const sx=x+x0,sy=y+y0,local=y*roiW+x,idx=(sy*w+sx)*4;
+    const luminance=.2126*d[idx]+.7152*d[idx+1]+.0722*d[idx+2];
+    if(foregroundMask[sy*w+sx]&&luminance<threshold)binary[local]=1;
+  }
+  const minComponent=Math.max(22,Math.floor(area*.00045)),maxComponent=Math.floor(area*.11);
+  const found=[];
+  for(let i=0;i<area;i++){
+    if(!binary[i]||seen[i])continue;
+    let head=0,tail=0,minX=roiW,maxX=0,minY=roiH,maxY=0;
+    queue[tail++]=i;seen[i]=1;
+    while(head<tail){
+      const p=queue[head++],x=p%roiW,y=(p/roiW)|0;
+      minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+      const add=q=>{if(binary[q]&&!seen[q]){seen[q]=1;queue[tail++]=q;}};
+      if(x>0)add(p-1);if(x<roiW-1)add(p+1);if(y>0)add(p-roiW);if(y<roiH-1)add(p+roiW);
+    }
+    const bw=maxX-minX+1,bh=maxY-minY+1,rectArea=bw*bh,fill=tail/Math.max(1,rectArea),ratio=bw/Math.max(1,bh);
+    if(tail<minComponent||tail>maxComponent||fill<.38||ratio<.28||ratio>3.1)continue;
+    if(minX<roiW*.025||maxX>roiW*.975||minY<roiH*.055||maxY>roiH*.975)continue;
+    found.push({x:minX+x0,y:minY+y0,width:bw,height:bh,area:tail,fill,aspect:ratio});
+  }
+  return found.sort((a,b)=>b.area-a.area).slice(0,18);
+}
+function analyzeRoofProfile(){
+  if(!contour.length||!bounds)return{type:'unknown',label:'Dachform nicht erkannt',rise:0};
+  const rangeX=bounds.maxX-bounds.minX,rangeY=bounds.maxY-bounds.minY;
+  const peak=contour.reduce((a,b)=>b.y<a.y?b:a,contour[0]);
+  const topBand=contour.filter(p=>p.y<=bounds.minY+rangeY*.3);
+  const left=topBand.filter(p=>p.x<bounds.minX+rangeX*.25).sort((a,b)=>b.y-a.y)[0];
+  const right=topBand.filter(p=>p.x>bounds.maxX-rangeX*.25).sort((a,b)=>b.y-a.y)[0];
+  const eaveY=left&&right?(left.y+right.y)/2:bounds.minY+rangeY*.15;
+  const rise=Math.max(0,(eaveY-peak.y)/Math.max(1,rangeY));
+  const centered=Math.abs(peak.x-(bounds.minX+bounds.maxX)/2)<rangeX*.23;
+  const type=centered&&rise>.045?'gable':rise>.035?'sloped':'flat';
+  return{type,label:type==='gable'?'Satteldach-Profil erkannt':type==='sloped'?'Schrägdach-Profil erkannt':'Flachdach / unklare Dachkontur',rise,peak,left,right,eaveY};
+}
+function addRoofDetails(group,width,height,depth,roofInfo){
+  const dark=new THREE.MeshStandardMaterial({color:0x555d57,roughness:.92,side:THREE.DoubleSide});
+  const timber=new THREE.MeshStandardMaterial({color:0x4a514c,roughness:.9});
+  if(roofInfo.type==='gable'){
+    const peakX=(roofInfo.peak.x-bounds.minX)/(bounds.maxX-bounds.minX||1)*width;
+    const ridgeY=(bounds.maxY-roofInfo.peak.y)/(bounds.maxY-bounds.minY||1)*height;
+    const radius=Math.max(.035,Math.min(.09,width*.009));
+    const ridge=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,depth+.12,6),dark);
+    ridge.rotation.x=Math.PI/2;ridge.position.set(peakX,ridgeY,depth/2);ridge.name='Roof_Ridge';ridge.userData.role='roof';
+    group.add(ridge);
+    const eaveY=(bounds.maxY-roofInfo.eaveY)/(bounds.maxY-bounds.minY||1)*height;
+    [width*.025,width*.975].forEach((x,index)=>{
+      const beam=new THREE.Mesh(new THREE.BoxGeometry(.09,.09,depth+.14),timber);
+      beam.position.set(x,eaveY,depth/2);beam.name='Roof_Eave_'+index;beam.userData.role='roof';group.add(beam);
+    });
+  }else{
+    const cap=new THREE.Mesh(new THREE.BoxGeometry(width+.16,.12,depth+.18),dark);
+    cap.position.set(width/2,height-.015,depth/2);cap.name='Flat_Roof_Cap';cap.userData.role='roof';group.add(cap);
+  }
+}
+function addFoundation(group,width,depth){
+  const foundation=new THREE.Mesh(
+    new THREE.BoxGeometry(width+.22,.18,depth+.2),
+    new THREE.MeshStandardMaterial({color:0x686f69,roughness:1})
+  );
+  foundation.position.set(width/2,-.09,depth/2);
+  foundation.name='Building_Foundation';foundation.userData.role='foundation';
+  group.add(foundation);
+}
+function addOpeningDetails(group,width,height,depth){
+  const frameMat=new THREE.MeshStandardMaterial({color:0x343b37,roughness:.76,metalness:.05});
+  const glassMat=new THREE.MeshStandardMaterial({color:0x536a70,roughness:.22,metalness:.12,transparent:true,opacity:.38,side:THREE.DoubleSide});
+  const frames=[],frontZ=depth+.075;
+  for(let i=0;i<openingCandidates.length;i++){
+    const opening=openingCandidates[i];
+    const x=(opening.x+opening.width/2-bounds.minX)/(bounds.maxX-bounds.minX||1)*width;
+    const y=(bounds.maxY-(opening.y+opening.height/2))/(bounds.maxY-bounds.minY||1)*height;
+    const ow=opening.width/(bounds.maxX-bounds.minX||1)*width;
+    const oh=opening.height/(bounds.maxY-bounds.minY||1)*height;
+    if(ow<.14||oh<.18)continue;
+    const frame=Math.max(.025,Math.min(.07,Math.min(ow,oh)*.07));
+    const glass=new THREE.Mesh(new THREE.BoxGeometry(Math.max(.04,ow-frame*2),Math.max(.05,oh-frame*2),.025),glassMat);
+    glass.position.set(x,y,frontZ-.012);glass.name='Facade_Glass_'+i;glass.userData.role='glass';group.add(glass);
+    const bars=[
+      [frame,oh,x-ow/2+frame/2,y,frontZ],
+      [frame,oh,x+ow/2-frame/2,y,frontZ],
+      [ow,frame,x,y-oh/2+frame/2,frontZ],
+      [ow,frame,x,y+oh/2-frame/2,frontZ]
+    ];
+    bars.forEach((v,j)=>{
+      const bar=new THREE.Mesh(new THREE.BoxGeometry(v[0],v[1],.055),frameMat);
+      bar.position.set(v[2],v[3],v[4]);bar.name='Facade_Frame_'+i+'_'+j;bar.userData.role='windowFrame';group.add(bar);
+    });
+    frames.push({x,y,width:ow,height:oh,area:opening.area});
+  }
+  return frames;
+}
+function addAuxiliaryViewPlane(group,slot,width,height,depth){
+  const view=auxiliaryViews[slot];if(!view)return null;
+  const texture=new THREE.CanvasTexture(view.canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.needsUpdate=true;
+  const geometry=new THREE.PlaneGeometry(slot==='rear'?width:depth,height);
+  const position=geometry.getAttribute('position'),uv=geometry.getAttribute('uv');
+  const layout=view.textureLayout||{offsetX:0,offsetY:0,drawW:TEXTURE_SIZE,drawH:TEXTURE_SIZE};
+  for(let i=0;i<uv.count;i++){
+    const u=uv.getX(i),v=uv.getY(i);
+    uv.setXY(i,(layout.offsetX+u*layout.drawW)/TEXTURE_SIZE,
+      1-(layout.offsetY+(1-v)*layout.drawH)/TEXTURE_SIZE);
+  }
+  uv.needsUpdate=true;
+  let x=width/2,y=height/2,z=depth/2;
+  if(slot==='left'){geometry.rotateY(-Math.PI/2);x=-.025;}
+  else if(slot==='right'){geometry.rotateY(Math.PI/2);x=width+.025;}
+  else{geometry.rotateY(Math.PI);z=-.025;}
+  const material=new THREE.MeshBasicMaterial({map:texture,transparent:true,alphaTest:.02,side:THREE.DoubleSide,depthWrite:false});
+  const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x,y,z);
+  mesh.name='Building_'+slot+'_Photo_Texture';mesh.userData.role='side_'+slot;mesh.renderOrder=4;group.add(mesh);
+  return mesh;
+}
+function applyBuildingDisplayMode(){
+  if(!buildingGroup)return;
+  buildingGroup.traverse(object=>{
+    if(object.isMesh&&object.userData.role==='facadeTexture')object.visible=!solidMode;
+    if(object.isMesh&&object.userData.role==='glass')object.material.opacity=solidMode?.18:.38;
+  });
+  $('solidBtn').textContent=solidMode?'TEXTUR ANZEIGEN':'GRAU ANZEIGEN';
+}
+function buildBuilding(){
+  if(!analyzeBuilding(false))return;
+  try{
+    const layout=createTexture();
+    const width=Math.max(2,Number($('buildingWidth').value)||8);
+    const height=width*(bounds.maxY-bounds.minY+1)/(bounds.maxX-bounds.minX+1);
+    const depth=Math.max(.15,Number($('buildingDepth').value)||1.2);
+    const shape=makeFacadeShape(width,height);
+    const group=new THREE.Group();group.name='LowPoly_Building_'+imageName.replace(/[^a-z0-9_-]/gi,'_');
+    let shell=null;
+    const alphaCutout=sourceHasAlpha&&!aiBuildingMask;
+    if(alphaCutout){
+      // Do not create a solid wall behind the PNG: fence gaps, gate holes and cut-outs stay open.
+      shell=addAlphaFacadeTexture(group,width,height,depth,layout);
+    }else{
+      const shellGeometry=new THREE.ExtrudeGeometry(shape,{depth:depth,bevelEnabled:false,steps:1,curveSegments:1});
+      shellGeometry.computeVertexNormals();
+      const shellMaterial=new THREE.MeshStandardMaterial({color:0x858d87,roughness:.92,metalness:0,side:THREE.DoubleSide});
+      shell=new THREE.Mesh(shellGeometry,shellMaterial);
+      shell.name='Building_Volume_Shell';shell.castShadow=true;shell.receiveShadow=true;shell.userData.role='structure';group.add(shell);
+      addFacadeTexture(group,shape,layout,width,height,depth);
+      addFoundation(group,width,depth);
+    }
+    const roofInfo=alphaCutout?{type:'transparent-cutout',label:'PNG-Alpha-Geometrie · Öffnungen bleiben transparent',rise:0}:analyzeRoofProfile();
+    if(!alphaCutout&&$('addRoof').checked)addRoofDetails(group,width,height,depth,roofInfo);
+    const detectedFrames=!alphaCutout&&$('detectOpenings').checked?addOpeningDetails(group,width,height,depth):[];
+    const sideMeshes=alphaCutout?[]:['left','right','rear'].map(slot=>addAuxiliaryViewPlane(group,slot,width,height,depth)).filter(Boolean);
+    disposeBuilding();buildingGroup=group;buildingMesh=shell;scene.add(group);
+    solidMode=false;applyBuildingDisplayMode();
+    const max=Math.max(width,height,depth,1);
+    controls.target.set(width/2,height/2,depth*.34);
+    camera.position.set(width/2,height*.65,Math.max(depth*2.7,max*1.8));
+    camera.near=.01;camera.far=max*40;camera.updateProjectionMatrix();controls.update();
+    generatedTexture=textureCanvas;
+    $('solidBtn').disabled=false;$('exportBtn').disabled=false;$('webpBtn').disabled=false;
+    const meshNames=[];group.traverse(o=>{if(o.isMesh)meshNames.push(o.name||o.userData.role||'mesh');});
+    setStatus('modelStatus','3D-Gebäude erstellt: '+meshNames.length+' Meshes · '+width.toFixed(2)+' × '+height.toFixed(2)+' × '+depth.toFixed(2)+' m. Front, Volumen, Sockel, Dach und '+sideMeshes.length+' zusätzliche Ansichten.','good');
+    $('geometryStatus').textContent='Geometrie: '+roofInfo.label+' · '+(alphaCutout?'Alpha-Lücken und Einzelteile direkt aus PNG':' '+detectedFrames.length+' Öffnungen')+' · '+sideMeshes.length+' Seiten-/Rücktexturen.';
+    analysisInfo={
+      widthMeters:width,heightMeters:height,depthMeters:depth,
+      geometryType:'extruded silhouette volume with front/side/rear photo textures, foundation and roof details',
+      roofType:roofInfo.type,roofRiseRatio:roofInfo.rise,detectedOpenings:detectedFrames,
+      sideViews:Object.fromEntries(Object.entries(auxiliaryViews).filter(([k,v])=>!!v).map(([k,v])=>[k,{fileName:v.fileName,bounds:v.bounds,foregroundRatio:v.foregroundRatio,aiFeatures:v.aiFeatures||[]} ])),
+      aiModel:AI_MODEL_ID,aiSemanticFront:aiSemanticViews.front?.features?.map(f=>({label:f.label,confidence:f.confidence,bounds:f.bounds}))||[],
+      meshParts:meshNames,contourPoints:contour.length,textureSize:'512x512',textureFormat:'webp',
+      backgroundColor:bgColor,tolerance:Number($('tolerance').value),
+      method:alphaCutout?'Original PNG alpha channel preserved; transparent cut-outs rendered on a non-solid facade plane.':'Border-connected background segmentation, largest component, contour tracing and shallow full-volume extrusion with heuristic facade details.'
+    };
+    renderer.render(scene,camera);
+  }catch(error){console.error(error);setStatus('modelStatus','3D-Generierung fehlgeschlagen: '+error.message,'error');}
+  renderer.render(scene,camera);
+}
+$('generateBtn').addEventListener('click',buildBuilding);
+$('buildingWidth').addEventListener('input',()=>{$('widthOut').textContent=Number($('buildingWidth').value).toFixed(1)+' m';updateSideDepthEstimate();});
+$('buildingDepth').addEventListener('input',()=>{$('depthOut').textContent=Number($('buildingDepth').value).toFixed(2)+' m';});
+$('solidBtn').addEventListener('click',()=>{
+  if(!buildingMesh)return;
+  solidMode=!solidMode;
+  applyBuildingDisplayMode();
+});
+async function createWebpBlob(canvas=textureCanvas){
+  if(!canvas)throw new Error('Keine Textur vorhanden.');
+  const blob=await new Promise((resolve,reject)=>{
+    canvas.toBlob(result=>result?resolve(result):reject(new Error('WebP-Textur konnte nicht erstellt werden.')),'image/webp',.94);
+  });
+  if(blob.type!=='image/webp')throw new Error('Dieser Browser hat statt WebP ein anderes Format geliefert. Bitte Safari aktualisieren oder einen anderen Browser verwenden.');
+  return blob;
+}
+$('webpBtn').addEventListener('click',async()=>{
+  try{
+    const blob=await createWebpBlob(),url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download=imageName+'-texture-512x512.webp';
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+    setStatus('modelStatus','512 × 512 WebP-Textur exportiert.','good');
+  }catch(error){setStatus('modelStatus',error.message,'error');}
+});
+function buildObj(){
+  if(!buildingGroup)throw new Error('Kein 3D-Gebäude erstellt.');
+  buildingGroup.updateMatrixWorld(true);
+  const lines=['mtllib building.mtl'];
+  let vertexOffset=1,uvOffset=1;
+  buildingGroup.traverse(mesh=>{
+    if(!mesh.isMesh||!mesh.geometry)return;
+    const geometry=mesh.geometry.index?mesh.geometry.toNonIndexed():mesh.geometry.clone();
+    const pos=geometry.getAttribute('position'),uv=geometry.getAttribute('uv');
+    const role=mesh.userData.role||'structure';
+    const materialName=role==='facadeTexture'?'Building_Front':role==='roof'?'Building_Roof':
+      role==='foundation'?'Building_Foundation':role==='glass'?'Building_Glass':
+      role==='windowFrame'?'Building_Window_Frame':role==='side_left'?'Building_Side_Left':
+      role==='side_right'?'Building_Side_Right':role==='side_rear'?'Building_Side_Rear':'Building_Structure';
+    lines.push('o '+(mesh.name||role).replace(/[^a-z0-9_-]/gi,'_'),'usemtl '+materialName);
+    for(let i=0;i<pos.count;i++){
+      const p=new THREE.Vector3().fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld);
+      lines.push('v '+p.x.toFixed(6)+' '+p.y.toFixed(6)+' '+p.z.toFixed(6));
+    }
+    if(uv)for(let i=0;i<uv.count;i++)lines.push('vt '+uv.getX(i).toFixed(6)+' '+uv.getY(i).toFixed(6));
+    const indices=geometry.index?geometry.index.array:Array.from({length:pos.count},(_,i)=>i);
+    for(let i=0;i+2<indices.length;i+=3){
+      const a=vertexOffset+indices[i],b=vertexOffset+indices[i+1],c=vertexOffset+indices[i+2];
+      if(uv)lines.push('f '+a+'/'+(uvOffset+indices[i])+' '+b+'/'+(uvOffset+indices[i+1])+' '+c+'/'+(uvOffset+indices[i+2]));
+      else lines.push('f '+a+' '+b+' '+c);
+    }
+    vertexOffset+=pos.count;if(uv)uvOffset+=uv.count;geometry.dispose();
+  });
+  return lines.join('\n')+'\n';
+}
+async function exportBuilding(){
+  try{
+    const webp=await createWebpBlob(),zip=new JSZip();
+    const obj=buildObj();
+    zip.file('Blender/LowPoly-Building.obj',obj);
+    const mtlLines=[
+      'newmtl Building_Front\nKa 0.2 0.2 0.2\nKd 1 1 1\nKs 0.04 0.04 0.04\nillum 2\nmap_Kd building-texture-512x512.webp\nmap_d building-texture-512x512.webp\n',
+      'newmtl Building_Structure\nKa 0.16 0.16 0.16\nKd 0.52 0.55 0.52\nKs 0.03 0.03 0.03\nillum 2\n',
+      'newmtl Building_Roof\nKa 0.12 0.12 0.12\nKd 0.28 0.31 0.29\nKs 0.02 0.02 0.02\nillum 2\n',
+      'newmtl Building_Foundation\nKa 0.14 0.14 0.14\nKd 0.4 0.43 0.41\nillum 2\n',
+      'newmtl Building_Glass\nKa 0.08 0.1 0.11\nKd 0.25 0.34 0.38\nillum 2\n',
+      'newmtl Building_Window_Frame\nKa 0.09 0.09 0.09\nKd 0.2 0.23 0.21\nillum 2\n',
+    ];
+    const sideMaterials={
+      left:['Building_Side_Left','side-left-texture-512x512.webp'],
+      right:['Building_Side_Right','side-right-texture-512x512.webp'],
+      rear:['Building_Side_Rear','rear-texture-512x512.webp']
+    };
+    for(const slot of ['left','right','rear']){
+      if(auxiliaryViews[slot])mtlLines.push('newmtl '+sideMaterials[slot][0]+'\nKa 0.2 0.2 0.2\nKd 1 1 1\nillum 2\nmap_Kd '+sideMaterials[slot][1]+'\nmap_d '+sideMaterials[slot][1]+'\n');
+    }
+    zip.file('Blender/building.mtl',mtlLines.join('\n'));
+    zip.file('Blender/building-texture-512x512.webp',webp);
+    const sideTextureNames={left:'side-left-texture-512x512.webp',right:'side-right-texture-512x512.webp',rear:'rear-texture-512x512.webp'};
+    for(const slot of ['left','right','rear']){
+      if(auxiliaryViews[slot]){
+        const sideBlob=await createWebpBlob(auxiliaryViews[slot].canvas);
+        zip.file('Blender/'+sideTextureNames[slot],sideBlob);
+      }
+    }
+    zip.file('Analysis/building-analysis.json',JSON.stringify({...analysisInfo,
+      sourceImage:imageName,sourceImageDimensions:{width:imageWidth,height:imageHeight},
+      silhouetteBounds:bounds,sourceContour:contour},null,2));
+    const exporter=new GLTFExporter();
+    const wasSolid=solidMode;solidMode=false;applyBuildingDisplayMode();
+    const glb=await new Promise((resolve,reject)=>exporter.parse(buildingGroup,resolve,reject,{binary:true,onlyVisible:true}));
+    solidMode=wasSolid;applyBuildingDisplayMode();
+    zip.file('GLB/LowPoly-Building.glb',glb);
+    zip.file('README_BLENDER.txt',
+      'SECRET TALES · LOW POLY BUILDING EXPORT\n\n'+
+      'Importiere Blender/LowPoly-Building.obj über Datei > Importieren > Wavefront (.obj).\n'+
+      'building.mtl und building-texture-512x512.webp müssen im selben Blender-Ordner wie die OBJ-Datei liegen.\n'+
+      'Alternativ GLB/LowPoly-Building.glb importieren; die GLB-Datei enthält die eingebetteten Texturen.\n'+
+      'Front-, Seiten- und Rückansichtstexturen sind jeweils 512 × 512 Pixel und als WebP gespeichert.\n'+
+      'Die Seitenansicht schätzt die Tiefe; eine einzelne Frontaufnahme enthält keine zuverlässige Information über verdeckte Gebäudeteile.\n');
+    const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:6}});
+    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;
+    a.download=imageName+'-low-poly-building-blender.zip';document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),2500);
+    setStatus('modelStatus','Export fertig · OBJ + MTL + GLB · Front/Seiten/Rücktexturen 512×512 WebP.','good');
+  }catch(error){console.error(error);setStatus('modelStatus','Export fehlgeschlagen: '+error.message,'error');}
+}
+$('exportBtn').addEventListener('click',exportBuilding);
+function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);}
+animate();
