@@ -780,7 +780,7 @@ function createUnifiedBuildingMesh(frontInfo,width,height,depth){
     const u=mat==='left'||mat==='right'?1-col/cols:(ex/width+.5);
     const v=mat==='left'||mat==='right'?ev:(mat==='roof'||mat==='bottom'?1-col/cols:ey/height);
     const sampleUv=mat==='left'||mat==='right'?[eu+(0-eu)*col/cols,ev]:
-      (mat==='roof'||mat==='bottom'?[eu+(qUv[0]-eu)*0,v]:[u,v]);
+      (mat==='roof'||mat==='bottom'?[eu,1-col/cols]:[u,v]);
     let relief=0;
     if(sampler&&reliefStrength>0&&mat!=='bottom'){
      const luminance=sampler(sampleUv[0],sampleUv[1]);
