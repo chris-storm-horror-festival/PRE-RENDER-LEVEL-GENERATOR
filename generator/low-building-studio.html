@@ -105,6 +105,25 @@ input[type=range]{width:100%;accent-color:var(--green)}
      </div>
     </div>
     <div class="controls">
+     <div class="field"><label for="qualityPreset">REKONSTRUKTIONS-QUALITÄT</label><output id="qualitySummary">Mittel · 256 px / 96³ / 160 Segmente</output></div>
+     <select id="qualityPreset" style="width:100%;min-height:42px;background:#172019;color:#e7eee8;border:1px solid #53634f;border-radius:6px;padding:8px;font:700 11px system-ui">
+      <option value="superSlow">Super Slow</option>
+      <option value="verySlow">Very Slow</option>
+      <option value="low">Low</option>
+      <option value="medium" selected>Mittel</option>
+      <option value="superMedium">Super Mittel</option>
+      <option value="high">High</option>
+      <option value="veryHigh">Very High</option>
+      <option value="ultraHigh">Ultra High</option>
+      <option value="extreme">Extrem</option>
+      <option value="superExtreme">Super Extrem</option>
+      <option value="max">Max</option>
+      <option value="realistic">Realistisch</option>
+      <option value="ultraRealistic">Ultra Realistisch</option>
+     </select>
+     <div class="hint" id="qualityHint" style="margin-top:6px">Mittel: ausgewogene Detailstufe für aktuelle Geräte.</div>
+    </div>
+    <div class="controls">
      <div class="field"><label for="tolerance">Hintergrund-Toleranz für Formerkennung</label><output id="toleranceOut">48</output></div>
      <input id="tolerance" type="range" min="12" max="120" step="2" value="48">
      <div class="action-row"><button id="analyzeBtn" class="primary" disabled>✦ FORM ERKENNEN & 3D GENERIEREN</button></div>
@@ -151,8 +170,10 @@ import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 const $=id=>document.getElementById(id);
 const faceNames=['front','back','left','right','top','bottom'];
 const faceData=Object.fromEntries(faceNames.map(name=>[name,null]));
-const ANALYSIS=256;
-const GRID=96;
+let ANALYSIS=256;
+let GRID=96;
+let FACADE_SEGMENTS=160;
+let currentQuality='medium';
 let pickFace=null;
 let occupancy=null;
 let voxelCount=0;
@@ -174,6 +195,36 @@ function resize(){const w=renderer.domElement.clientWidth||800,h=renderer.domEle
 new ResizeObserver(resize).observe(renderer.domElement);resize();
 (function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)})();
 
+const QUALITY_PRESETS={
+ superSlow:{label:'Super Slow',analysis:96,grid:24,segments:32,hint:'Sehr leicht und schnell – für ältere Smartphones und erste Tests.'},
+ verySlow:{label:'Very Slow',analysis:128,grid:32,segments:48,hint:'Niedrige Rechenlast, grobe Vorschau.'},
+ low:{label:'Low',analysis:160,grid:48,segments:64,hint:'Einfache Low-Poly-Geometrie mit geringer Last.'},
+ medium:{label:'Mittel',analysis:256,grid:96,segments:160,hint:'Aktuelle Basisqualität – entspricht ungefähr dem bisherigen Stand.'},
+ superMedium:{label:'Super Mittel',analysis:288,grid:104,segments:176,hint:'Mehr Kontur- und Fassadendetails bei moderater Mehrlast.'},
+ high:{label:'High',analysis:320,grid:112,segments:192,hint:'Hohe Auflösung für leistungsfähige Geräte.'},
+ veryHigh:{label:'Very High',analysis:352,grid:116,segments:208,hint:'Sehr feine Konturen und Oberflächen.'},
+ ultraHigh:{label:'Ultra High',analysis:384,grid:120,segments:224,hint:'Sehr hohe Detailstufe; Verarbeitung kann länger dauern.'},
+ extreme:{label:'Extrem',analysis:416,grid:124,segments:240,hint:'Extrem hohe Auflösung und hohe Speicherlast.'},
+ superExtreme:{label:'Super Extrem',analysis:448,grid:128,segments:256,hint:'Maximale Rasterdichte für leistungsfähige Desktop-Geräte.'},
+ max:{label:'Max',analysis:480,grid:128,segments:288,hint:'Maximale Modellauflösung dieses Generators.'},
+ realistic:{label:'Realistisch',analysis:512,grid:128,segments:320,hint:'Maximale Konturabtastung plus sehr feines Fassaden-Relief.'},
+ ultraRealistic:{label:'Ultra Realistisch',analysis:512,grid:128,segments:384,hint:'Höchste verfügbare Raster- und Reliefqualität; sehr hohe Last. Kein Ersatz für echte Photogrammetrie.'}
+};
+function applyQuality(key,notify=true){
+ const preset=QUALITY_PRESETS[key]||QUALITY_PRESETS.medium;
+ currentQuality=key;
+ ANALYSIS=preset.analysis;GRID=preset.grid;FACADE_SEGMENTS=preset.segments;
+ $('qualitySummary').textContent=preset.label+' · '+ANALYSIS+' px / '+GRID+'³ / '+FACADE_SEGMENTS+' Segmente';
+ $('qualityHint').textContent=preset.hint;
+ for(const name of faceNames)if(faceData[name]){detectMask(name);setFacePreview(name);}
+ if(generated){
+  generated=false;
+  $('glbBtn').disabled=true;$('jsonBtn').disabled=true;$('rebuildBtn').disabled=true;
+  $('modelState').textContent='Qualität geändert – bitte neu generieren';
+ }
+ if(notify)say('Qualität auf '+preset.label+' gestellt. Bitte „Form erkennen & 3D generieren“ erneut ausführen.','warn');
+}
+$('qualityPreset').addEventListener('change',event=>applyQuality(event.target.value));
 function say(message,kind){$('status').textContent=message;$('status').className='status'+(kind?' '+kind:'');}
 function fmt(v){return Number(v).toFixed(1).replace('.',',')+' m';}
 function countFaces(){const count=faceNames.filter(n=>!!faceData[n]).length;$('faceCount').textContent=count+' / 6 Texturen';$('statFaces').textContent=count+' / 6';$('analyzeBtn').disabled=!faceData.front||count===0;$('webpZipBtn').disabled=count===0;}
@@ -537,7 +588,7 @@ function createFacadeReliefMesh(name,width,height,depth){
  // A subdivided facade surface turns the original photograph into shallow
  // geometry: bright frames/signage and darker window panes sit at different
  // depths instead of relying solely on a flat texture.
- const segments=160;
+ const segments=FACADE_SEGMENTS;
  const geometry=new THREE.PlaneGeometry(width,height,segments,segments);
  const position=geometry.getAttribute('position');
  const uv=geometry.getAttribute('uv');
@@ -703,7 +754,7 @@ $('glbBtn').addEventListener('click',()=>{
 $('jsonBtn').addEventListener('click',()=>{
  if(!occupancy)return;
  const payload={
-  generator:'Secret Tales Low Building Studio',version:3,
+  generator:'Secret Tales Low Building Studio',version:4,quality:currentQuality,qualitySettings:{analysisResolution:ANALYSIS,voxelResolution:GRID,facadeSegments:FACADE_SEGMENTS},
   dimensions:{width:Number($('width').value),height:Number($('height').value),depth:Number($('depth').value)},
   voxelResolution:{x:GRID,y:GRID,z:GRID},occupancy:Array.from(occupancy),
   imageFormat:'mixed (WebP when available, otherwise JPEG)',textureSize:{width:528,height:528},
@@ -713,7 +764,7 @@ $('jsonBtn').addEventListener('click',()=>{
  a.href=url;a.download='secret-tales-lowpoly-building.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);
  $('exportStatus').textContent='JSON mit Formraster, Maßen und allen WebP-Texturen exportiert.';
 });
-countFaces();$('toleranceOut').textContent=$('tolerance').value;
+countFaces();$('toleranceOut').textContent=$('tolerance').value;applyQuality('medium',false);
 </script>
 </body>
 </html>
