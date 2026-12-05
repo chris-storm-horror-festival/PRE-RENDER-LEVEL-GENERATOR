@@ -111,10 +111,10 @@ input[type=range]{accent-color:#f3d34a}
     <div class="panel">
       <div class="panel-head"><strong>01 · FOTO & SILHOUETTEN-ANALYSE</strong><span id="imageInfo" style="color:var(--muted);font-size:9px">Kein Bild geladen</span></div>
       <div class="panel-body">
-        <label class="drop" id="dropZone">
-          <div><strong>＋ Gebäude-Foto auswählen</strong><p>Am besten eine möglichst gerade Frontansicht mit ruhigem Hintergrund</p><span class="file-button" style="margin-top:7px">BILD HOCHLADEN</span></div>
+        <div class="drop" id="dropZone">
+          <div><strong>＋ Gebäude-Foto auswählen</strong><p>Am besten eine möglichst gerade Frontansicht mit ruhigem Hintergrund</p><button type="button" class="primary" id="chooseImageBtn" style="margin-top:7px">BILD HOCHLADEN</button></div>
           <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp,image/avif,.png,.jpg,.jpeg,.webp,.avif">
-        </label>
+        </div>
         <div class="side-views">
           <strong>MEHRERE GEBÄUDEANSICHTEN</strong>
           <p>Zusätzliche Fotos helfen, Gebäudetiefe und Seitenflächen realistischer aufzubauen.</p>
@@ -444,6 +444,7 @@ function loadMainImageFile(file){
   };
   img.src=url;
 }
+$('chooseImageBtn').addEventListener('click',()=> $('fileInput').click());
 $('fileInput').addEventListener('click',event=>{event.currentTarget.value='';});
 $('fileInput').addEventListener('change',event=>{
   const file=event.target.files?.[0];if(file)loadMainImageFile(file);
