@@ -168,6 +168,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
     </div>
     <div class="action-row"><button id="glbBtn" class="primary" disabled>↓ GLB EXPORTIEREN</button><button id="jsonBtn" disabled>JSON EXPORTIEREN</button></div>
     <div id="exportStatus" class="hint" style="margin-top:8px">Der GLB enthält ein einziges trianguliertes Fro
+<script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
@@ -893,8 +894,12 @@ $('edgeRefinement').addEventListener('input',event=>{
  EDGE_REFINEMENT=Number(event.target.value)||0;
  $('edgeRefinementValue').textContent=EDGE_REFINEMENT+' %';
  if(generated&&faceData.front&&faceData.front.maskValid){
-  try{createFacadeShellModel();$('modelState').textContent='Kantenverbesserung '+EDGE_REFINEMENT+' % · '+$('modelState').textContent.split('·').pop().trim();}
-  catch(error){console.error(error);say('Kantenanpassung fehlgeschlagen: '+error.message,'error');}
+  const savedPosition=camera.position.clone(),savedTarget=controls.target.clone();
+  try{
+   createFacadeShellModel();
+   camera.position.copy(savedPosition);controls.target.copy(savedTarget);controls.update();
+   $('modelState').textContent='Kantenverbesserung '+EDGE_REFINEMENT+' % · '+Math.round(facePolygonsFallback())+' Dreiecke';
+  }catch(error){console.error(error);say('Kantenanpassung fehlgeschlagen: '+error.message,'error');}
  }
 });
 ['width','height','depth'].forEach(id=>$(id).addEventListener('input',()=>{$(id+'Val').textContent=fmt($(id).value);}));
