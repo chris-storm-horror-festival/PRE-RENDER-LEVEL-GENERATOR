@@ -113,15 +113,15 @@ input[type=range]{accent-color:#f3d34a}
       <div class="panel-body">
         <label class="drop" id="dropZone">
           <div><strong>＋ Gebäude-Foto auswählen</strong><p>Am besten eine möglichst gerade Frontansicht mit ruhigem Hintergrund</p><span class="file-button" style="margin-top:7px">BILD HOCHLADEN</span></div>
-          <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp">
+          <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp,image/avif,.png,.jpg,.jpeg,.webp,.avif">
         </label>
         <div class="side-views">
           <strong>MEHRERE GEBÄUDEANSICHTEN</strong>
           <p>Zusätzliche Fotos helfen, Gebäudetiefe und Seitenflächen realistischer aufzubauen.</p>
           <div class="side-view-grid">
-            <label class="side-view-slot">Linke Seite<input type="file" id="leftViewInput" accept="image/png,image/jpeg,image/webp"><small id="leftViewStatus">Optionales Seitenfoto</small></label>
-            <label class="side-view-slot">Rechte Seite<input type="file" id="rightViewInput" accept="image/png,image/jpeg,image/webp"><small id="rightViewStatus">Optionales Seitenfoto</small></label>
-            <label class="side-view-slot">Rückansicht<input type="file" id="rearViewInput" accept="image/png,image/jpeg,image/webp"><small id="rearViewStatus">Optionales Rückfoto</small></label>
+            <label class="side-view-slot">Linke Seite<input type="file" id="leftViewInput" accept="image/png,image/jpeg,image/webp,image/avif,.png,.jpg,.jpeg,.webp,.avif"><small id="leftViewStatus">Optionales Seitenfoto</small></label>
+            <label class="side-view-slot">Rechte Seite<input type="file" id="rightViewInput" accept="image/png,image/jpeg,image/webp,image/avif,.png,.jpg,.jpeg,.webp,.avif"><small id="rightViewStatus">Optionales Seitenfoto</small></label>
+            <label class="side-view-slot">Rückansicht<input type="file" id="rearViewInput" accept="image/png,image/jpeg,image/webp,image/avif,.png,.jpg,.jpeg,.webp,.avif"><small id="rearViewStatus">Optionales Rückfoto</small></label>
           </div>
           <div class="side-depth-hint" id="sideDepthHint">Lade eine Seitenansicht hoch, um eine zusätzliche Tiefenschätzung zu erhalten.</div>
           <button type="button" class="small-btn" id="applySideDepthBtn" disabled style="margin-top:7px;width:100%">GESCHÄTZTE SEITENTIEFE ÜBERNEHMEN</button>
@@ -392,8 +392,11 @@ $('applySideDepthBtn').addEventListener('click',()=>{
 });
 function isSupportedImageFile(file){
   if(!file)return false;
-  const type=(file.type||'').toLowerCase(),name=(file.name||'').toLowerCase();
-  return ['image/png','image/jpeg','image/webp','image/avif'].includes(type)||/\\.(png|jpe?g|webp|avif)$/i.test(name);
+  const type=String(file.type||'').trim().toLowerCase().split(';')[0];
+  const name=String(file.name||'').trim().toLowerCase();
+  // Some browsers and filesystems provide an empty MIME type. In that case,
+  // accept a known image extension instead of silently ignoring the upload.
+  return ['image/png','image/jpeg','image/webp','image/avif'].includes(type)||/\.(png|jpe?g|webp|avif)$/i.test(name);
 }
 function loadMainImageFile(file){
   if(!isSupportedImageFile(file)){
