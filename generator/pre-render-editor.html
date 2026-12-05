@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101513">
-<title>Secret Tales · PSX Pre-Render Generator</title>
+<title>PSX 1 Assets Generator · Pre-Render Level Editor</title>
 <style>
 :root{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif;background:#101513;color:#e8eee8}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px}
@@ -13,10 +13,20 @@ h1{font-size:clamp(22px,5vw,32px);margin:0 0 8px}p{color:#b9c8bd;line-height:1.5
 .progress{height:8px;background:#303b34;border-radius:9px;overflow:hidden;margin:22px 0}.bar{height:100%;width:0;background:#91c879;transition:width .2s}
 small{color:#90a397}#status{font-size:14px;color:#d7e5d9}
 </style>
-</head>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style id="psx-assets-loader-theme">
+:root{color-scheme:dark;background:#030408;color:#f2f5ff}
+body{background:radial-gradient(ellipse at 50% -10%,#1a2a4b,#080d19 42%,#020306 78%);font-family:'VT323',monospace;font-size:21px}
+main{width:min(680px,100%);background:linear-gradient(145deg,#101a2d,#070b14);border:2px solid #536b94;border-radius:2px;box-shadow:6px 6px 0 #000}
+h1{font:clamp(11px,3vw,17px)/1.9 'Press Start 2P',monospace;color:#fff}
+p,#status,small{font-family:'VT323',monospace;font-size:21px;color:#b8c5dc}
+.progress{height:9px;border-radius:0;background:#1a2940}.bar{background:linear-gradient(90deg,#ed3348,#f3d34a,#45bd72,#3987e8);border-radius:0}
+</style></head>
 <body><main>
-<h1>SECRET TALES<br>PSX PRE-RENDER GENERATOR</h1>
-<p>Der Editor wird aus dem GitHub-Upload geladen. Alpha 0.7 ergänzt die 3D-Einzelobjekt-Generierung, stabilere Textur-Erstellung und den separaten Low-Poly-Gebäudegenerator.</p>
+<h1>PSX 1 ASSETS<br>PRE-RENDER LEVEL EDITOR</h1>
+<p>Der PSX 1 Assets Generator lädt den Pre-Render Level Editor mit 3D-Einzelobjekten, Texturen, Szenenwerkzeugen und Gebäude-Integration.</p>
 <div class="progress"><div class="bar" id="bar"></div></div>
 <div id="status">Lade Generator-Paket …</div>
 <p><small>Alpha 0.5.1 · Mac / iPhone / iPad · Für die KI-Segmentierung ist beim ersten Einsatz eine Internetverbindung erforderlich.</small></p>
@@ -51,6 +61,18 @@ small{color:#90a397}#status{font-size:14px;color:#d7e5d9}
   say('Bereite Editor, Steuerung und Werkzeuge vor …',82);
   let page=await zip.file(entries.find(f=>f.name.endsWith('/index.html')).name).async('string');
   page=page.replaceAll('ALPHA 0.2','ALPHA 0.7').replaceAll('Alpha 0.2','Alpha 0.5.1');
+  page=page.replace('</head>',`<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet"><style id="psx-assets-v2-theme">
+  :root{color-scheme:dark;--psx-bg:#030408;--psx-panel:#0b1020;--psx-line:#35496b;--psx-txt:#f2f5ff;--psx-yellow:#f3d34a}
+  body{background-color:var(--psx-bg)!important;color:var(--psx-txt)!important;font-family:'VT323',monospace!important;font-size:20px!important;background-image:linear-gradient(rgba(40,70,110,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(40,70,110,.045) 1px,transparent 1px),radial-gradient(ellipse at 50% -10%,#1a2a4b,#080d19 42%,#020306 78%)!important;background-size:8px 8px,8px 8px,100% 100%!important}
+  h1,h2,h3{font-family:'Press Start 2P',monospace!important;text-transform:uppercase!important;line-height:1.8!important}
+  button,.button,.toolbar button{font-family:'Press Start 2P',monospace!important;font-size:8px!important;border-radius:2px!important;border:1px solid #526b94!important;background:#17243d!important;color:#eef3ff!important;box-shadow:3px 3px 0 #000!important}
+  button.primary,.primary{background:var(--psx-yellow)!important;color:#111!important;border-color:#ffe98b!important}
+  input,select,textarea{font-family:'VT323',monospace!important;font-size:19px!important;border-radius:2px!important;background:#050914!important;color:#f2f5ff!important;border-color:#425a80!important}
+  .panel,.card,.section,.modal,.tool-panel{border-radius:2px!important;border-color:#3c5278!important;box-shadow:4px 4px 0 #000!important}
+  .psx-assets-hub-link{position:fixed;right:9px;top:9px;z-index:2147483647;padding:8px 9px;background:#f3d34a;color:#10131a;border:2px solid #fff0a8;box-shadow:3px 3px 0 #000;text-decoration:none;font:7px/1.6 'Press Start 2P',monospace}
+  @media(max-width:600px){button,.button,.toolbar button{font-size:7px!important;padding:9px 7px!important}.psx-assets-hub-link{font-size:6px}}
+  </style></head>`);
+  page=page.replace('</body>',`<a class="psx-assets-hub-link" href="https://chris-storm-horror-festival.github.io/PRE-RENDER-LEVEL-GENERATOR/" target="_top" rel="noopener">PSX ASSETS HUB ↗</a></body>`);
   page=page.replace(/href="styles\.css"/,'href="'+get('styles.css')+'"');
   page=page.replace(/src="vendor\/jszip\.min\.js"/,'src="'+get('vendor/jszip.min.js')+'"');
   page=page.replace(/src="app\.js"/,'src="'+get('app.js')+'"');
