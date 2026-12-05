@@ -54,8 +54,8 @@ main{width:min(1480px,100%);margin:0 auto;padding:18px}.intro{display:flex;align
      <div id="mainStatus" class="status">Lade ein Foto hoch und verbinde den sicheren Meshy-Proxy, um zu starten.</div>
      <details class="config">
       <summary>API-Verbindung einrichten</summary>
-      <p class="hint">Hier gehört nur die URL deines Cloudflare-Workers hinein – niemals dein Meshy-API-Key.</p>
-      <div class="config-row"><input id="apiUrl" type="url" placeholder="https://secret-tales-meshy-proxy.DEIN-KONTO.workers.dev"><button id="saveApiBtn" class="small-btn">SPEICHERN</button></div><div class="config-row"><input id="accessCode" type="password" autocomplete="off" placeholder="Studio-Zugangscode"><span class="hint" style="align-self:center">geschützt</span></div>
+      <p class="hint">Hier gehört nur die URL deines Railway-Proxy hinein – niemals dein Meshy-API-Key.</p>
+      <div class="config-row"><input id="apiUrl" type="url" placeholder="https://meshy-ai-proxy-production.up.railway.app"><button id="saveApiBtn" class="small-btn">SPEICHERN</button></div><div class="config-row"><input id="accessCode" type="password" autocomplete="off" placeholder="Studio-Zugangscode"><span class="hint" style="align-self:center">geschützt</span></div>
       <div class="row"><button id="testApiBtn" class="small-btn">VERBINDUNG TESTEN</button><a class="file-button" href="https://github.com/chris-storm-horror-festival/PRE-RENDER-LEVEL-GENERATOR#meshy-ai-proxy-einrichten" target="_blank" rel="noopener">SETUP-ANLEITUNG</a></div>
       <div id="apiStatus" class="hint">Proxy-URL noch nicht hinterlegt.</div>
      </details>
@@ -88,7 +88,7 @@ main{width:min(1480px,100%);margin:0 auto;padding:18px}.intro{display:flex;align
    </section>
   </div>
  </div>
- <p class="footnote">Hinweis: Aus einem einzelnen Foto kann die KI Rückseite, Seiten und verdeckte Bauteile nur erschließen. Die generierte Form ist daher eine 3D-Interpretation, keine millimetergenaue Vermessung. Der Meshy-API-Key bleibt ausschließlich im Cloudflare-Worker gespeichert.</p>
+ <p class="footnote">Hinweis: Aus einem einzelnen Foto kann die KI Rückseite, Seiten und verdeckte Bauteile nur erschließen. Die generierte Form ist daher eine 3D-Interpretation, keine millimetergenaue Vermessung. Der Meshy-API-Key bleibt ausschließlich im Railway-Proxy gespeichert.</p>
 </main>
 <script type="module">
 import * as THREE from 'three';
@@ -137,7 +137,7 @@ function addMessage(text,role='assistant'){
 }
 function apiBase(){
  const v=$('apiUrl').value.trim().replace(/\/+$/,'');
- if(!v) throw new Error('Bitte zuerst die Cloudflare-Worker-URL unter „API-Verbindung einrichten“ eintragen.');
+ if(!v) throw new Error('Bitte zuerst die Railway-Proxy-URL unter „API-Verbindung einrichten“ eintragen.');
  if(!/^https:\/\//i.test(v)) throw new Error('Die Proxy-URL muss mit https:// beginnen.');
  return v;
 }
@@ -189,9 +189,11 @@ $('dropZone').addEventListener('drop',e=>{
 });
 $('polyCount').addEventListener('input',e=>{$('polyOut').textContent=Number(e.target.value).toLocaleString('de-DE')});
 
-const storedApi=localStorage.getItem('secretTalesMeshyProxyUrl');
-if(storedApi){$('apiUrl').value=storedApi;$('apiStatus').textContent='Proxy-URL gespeichert.'}
- const storedCode=localStorage.getItem('secretTalesMeshyAccessCode');if(storedCode)$('accessCode').value=storedCode;
+const RAILWAY_PROXY_URL='https://meshy-ai-proxy-production.up.railway.app';
+const storedApi=localStorage.getItem('secretTalesMeshyProxyUrl')||RAILWAY_PROXY_URL;
+$('apiUrl').value=storedApi;
+$('apiStatus').textContent='Railway-Proxy-Adresse ist vorbelegt. Zugangscode eingeben und Verbindung testen.';
+const storedCode=localStorage.getItem('secretTalesMeshyAccessCode');if(storedCode)$('accessCode').value=storedCode;
 $('saveApiBtn').addEventListener('click',()=>{
  const v=$('apiUrl').value.trim().replace(/\/+$/,'');
  if(v&&!/^https:\/\//i.test(v)){$('apiStatus').textContent='Bitte eine gültige HTTPS-URL eintragen.';return}
