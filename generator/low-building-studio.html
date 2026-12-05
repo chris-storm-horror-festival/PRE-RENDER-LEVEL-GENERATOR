@@ -8,54 +8,53 @@
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"}}
 </script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#0e140f;--panel:#172019;--line:#35443a;--muted:#9ba99f;--text:#e7eee8;--green:#a4d16e}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,sans-serif}
-header{height:60px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid var(--line);background:#121a15;position:sticky;top:0;z-index:5}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,sans-serif}
+header{height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid var(--line);background:#121a15;position:sticky;top:0;z-index:5}
 .brand{display:flex;align-items:center;gap:10px}.logo{width:32px;height:32px;background:var(--green);color:#152014;display:grid;place-items:center;font-weight:900;border-radius:4px}
-.brand small{display:block;color:#9eb36f;font-size:9px;letter-spacing:1.8px}.brand strong{font-size:12px;letter-spacing:.7px}
+.brand small{display:block;color:#9eb36f;font-size:9px;letter-spacing:1.6px}.brand strong{font-size:11px;letter-spacing:.6px}
 a{color:var(--green);text-decoration:none}
-button,.upload-button{appearance:none;border:1px solid #53634f;background:#202d24;color:#e8f0e5;padding:11px 13px;border-radius:6px;font:700 11px/1.25 system-ui;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px}
+button,.upload-button{appearance:none;border:1px solid #53634f;background:#202d24;color:#e8f0e5;padding:10px 12px;border-radius:6px;font:700 10px/1.25 system-ui;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px}
 button.primary{background:var(--green);border-color:var(--green);color:#172014}
-button:hover,.upload-button:hover{border-color:var(--green);background:#2b3b2b}button.primary:hover{background:#b4df80}
-button:disabled{opacity:.42;cursor:not-allowed}
-main{width:min(1440px,100%);margin:0 auto;padding:16px}
-.intro{display:flex;justify-content:space-between;align-items:end;gap:16px;margin:6px 0 15px}
-h1{font-size:clamp(22px,3vw,32px);line-height:1.15;margin:0 0 6px}
-.intro p{color:var(--muted);max-width:760px;margin:0;font-size:12px}
-.pill{border:1px solid #53634f;color:#b9d994;padding:7px 10px;border-radius:4px;font-size:9px;white-space:nowrap}
+button:hover,.upload-button:hover{border-color:var(--green);background:#2b3b2b}button.primary:hover{background:#b4df80}button:disabled{opacity:.42;cursor:not-allowed}
+main{width:min(1440px,100%);margin:0 auto;padding:15px}
+.intro{display:flex;justify-content:space-between;align-items:end;gap:15px;margin:6px 0 14px}
+h1{font-size:clamp(21px,3vw,30px);line-height:1.15;margin:0 0 5px}
+.intro p{color:var(--muted);max-width:780px;margin:0;font-size:11px}
+.pill{border:1px solid #53634f;color:#b9d994;padding:7px 9px;border-radius:4px;font-size:9px;white-space:nowrap}
 .layout{display:grid;grid-template-columns:minmax(320px,.9fr) minmax(390px,1.1fr);gap:12px;align-items:start}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;min-width:0}
-.panel-head{padding:11px 13px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px}
-.panel-head strong{font-size:10px;letter-spacing:1px}.panel-body{padding:13px}
-.hint{color:var(--muted);font-size:10px;line-height:1.55}
-.face-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-.face-card{border:1px solid #3c4a3e;border-radius:7px;background:#111914;padding:8px;min-width:0}
-.face-top{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:7px}
-.face-top strong{font-size:11px}.face-top small{color:#91a18f;font-size:9px}
-.face-preview{height:112px;background:repeating-conic-gradient(#1b251e 0% 25%,#131a15 0% 50%) 50%/14px 14px;border:1px dashed #475647;border-radius:4px;display:grid;place-items:center;overflow:hidden}
+.panel-head{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px}
+.panel-head strong{font-size:10px;letter-spacing:.9px}.panel-body{padding:12px}
+.hint{color:var(--muted);font-size:9px;line-height:1.55}
+.face-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.face-card{border:1px solid #3c4a3e;border-radius:6px;background:#111914;padding:7px;min-width:0}
+.face-top{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.face-top strong{font-size:10px}.face-top small{color:#91a18f;font-size:8px}
+.face-preview{height:110px;background:repeating-conic-gradient(#1b251e 0% 25%,#131a15 0% 50%) 50%/14px 14px;border:1px dashed #475647;border-radius:4px;display:grid;place-items:center;overflow:hidden;cursor:crosshair}
 .face-preview img{width:100%;height:100%;object-fit:contain;display:none}
-.face-preview span{color:#819187;font-size:10px;text-align:center;padding:8px}
-.face-actions{display:grid;grid-template-columns:1fr auto;gap:6px;margin-top:7px}
+.face-preview span{color:#819187;font-size:9px;text-align:center;padding:8px}
+.face-actions{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px}
 .face-actions input{display:none}
-.face-actions button{min-width:0;width:100%;padding:8px 6px;font-size:9px}
-.face-actions .clear-face{width:38px;min-width:38px}
-.dimension-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:11px}
-.dimension{background:#111914;border:1px solid #334135;border-radius:5px;padding:8px}
-.dimension label{display:block;color:#bbc8bc;font-size:9px;margin-bottom:5px}
-.dimension output{display:block;color:var(--green);font-weight:800;font-size:12px}
+.face-actions label,.face-actions button{width:100%;min-width:0;min-height:34px;padding:7px 4px;font-size:8px}
+.face-state{margin-top:5px;color:#91a18f;font-size:8px;min-height:12px}
+.controls{margin-top:11px;padding:10px;background:#111914;border:1px solid #35443a;border-radius:5px}
+.field{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#cbd5cc;font-size:10px;margin-bottom:4px}
+.field output{color:var(--green);font-variant-numeric:tabular-nums}
 input[type=range]{width:100%;accent-color:var(--green)}
-.action-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.action-row>*{flex:1}
-.status{background:#101812;border:1px solid #344237;color:#afbeb2;padding:9px 10px;margin-top:10px;border-radius:4px;font-size:10px;line-height:1.5;min-height:34px}
-.status.good{border-color:#5b784a;color:#c2dea7}
-#modelCanvas{width:100%;height:520px;display:block;background:radial-gradient(ellipse at center,#253027,#0b100d 72%);touch-action:none}
-.viewer-foot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:9px 13px;border-top:1px solid var(--line);font-size:9px;color:var(--muted)}
-.summary{padding:10px;background:#111914;border:1px solid #344237;border-radius:5px;font-size:10px;color:#c5d2c7;margin-top:10px;line-height:1.6}
-#exportStatus{margin-top:8px}
-@media(max-width:900px){.layout{grid-template-columns:1fr}.intro{align-items:flex-start;flex-direction:column}#modelCanvas{height:390px}}
-@media(max-width:540px){header{height:54px;padding:0 10px}.brand strong{font-size:10px}main{padding:10px}.panel-body{padding:10px}.face-grid{gap:7px}.face-preview{height:90px}.face-card{padding:7px}.dimension-grid{gap:5px}.dimension{padding:6px}#modelCanvas{height:320px}.pill{white-space:normal}}
+.action-row{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}.action-row>*{flex:1}
+.status{background:#101812;border:1px solid #344237;color:#afbeb2;padding:9px 10px;margin-top:9px;border-radius:4px;font-size:10px;line-height:1.5;min-height:34px}
+.status.good{border-color:#5b784a;color:#c2dea7}.status.warn{border-color:#866c3f;color:#e2c78c}.status.error{border-color:#87564b;color:#e2a99d}
+#modelCanvas{width:100%;height:510px;display:block;background:radial-gradient(ellipse at center,#253027,#0b100d 72%);touch-action:none}
+.viewer-foot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:9px 12px;border-top:1px solid var(--line);font-size:9px;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:9px}
+.stat{background:#111914;border:1px solid #2c392f;padding:8px;border-radius:4px}.stat small{display:block;color:#91a096;font-size:8px;text-transform:uppercase;letter-spacing:.6px}.stat b{font-size:12px;color:#dce8dc}
+.note{padding:9px;background:#111914;border:1px solid #344237;border-radius:5px;font-size:9px;color:#aebbb2;line-height:1.6;margin-top:9px}
+.hidden{display:none!important}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.intro{align-items:flex-start;flex-direction:column}#modelCanvas{height:380px}}
+@media(max-width:540px){header{height:54px;padding:0 10px}.brand strong{font-size:10px}main{padding:9px}.panel-body{padding:9px}.face-grid{gap:6px}.face-card{padding:6px}.face-preview{height:88px}.face-actions label,.face-actions button{font-size:7px;padding:6px 2px}.controls{padding:8px}.stats{gap:5px}.stat{padding:6px}#modelCanvas{height:310px}.pill{white-space:normal}}
 </style>
 </head>
 <body>
@@ -65,67 +64,81 @@ input[type=range]{width:100%;accent-color:var(--green)}
 </header>
 <main>
  <section class="intro">
-  <div><h1>Low-Version · Gebäude-Blockout</h1><p>Einfach die sechs Gebäudeseiten fotografieren oder hochladen. Jedes Bild wird direkt als Textur auf eine passende rechteckige 3D-Fläche gelegt. Maße einstellen, Modell drehen und als GLB exportieren – ohne KI-Verbindung und ohne API-Key.</p></div>
-  <div class="pill">6 SEITEN · DIREKTE TEXTUREN · MOBILFREUNDLICH</div>
+  <div><h1>Form erkennen → Low-Poly-Gebäude erzeugen</h1><p>Die Silhouette jedes Fotos wird automatisch erkannt. Aus Front, Rückseite, links, rechts, Dach und Boden wird ein blockiges 3D-Modell aufgebaut. Alle Fotos werden auf exakt 528 × 528 Pixel als WebP vereinheitlicht.</p></div>
+  <div class="pill">SILHOUETTEN-ERKENNUNG · 528 × 528 WEBP</div>
  </section>
  <div class="layout">
   <section class="panel">
-   <div class="panel-head"><strong>01 · GEBÄUDESEITEN HOCHLADEN</strong><span id="faceCount" class="hint">0 / 6 Texturen</span></div>
+   <div class="panel-head"><strong>01 · SECHS ANSICHTEN & FORMEN</strong><span id="faceCount" class="hint">0 / 6 Texturen</span></div>
    <div class="panel-body">
-    <p class="hint" style="margin-top:0">Tippe bei jeder Seite auf „Foto wählen“. Du kannst Bilder aus deiner Galerie auswählen oder direkt ein Foto aufnehmen. Nicht benötigte Seiten bleiben einfarbig.</p>
+    <p class="hint" style="margin-top:0">Lade je ein Bild pro Seite hoch. Die Umrisse werden über den Bildhintergrund erkannt. Falls der Hintergrund nicht automatisch erkannt wird, tippe bei der betreffenden Seite auf „Hintergrund wählen“ und danach direkt auf den Hintergrund im Bild.</p>
     <div class="face-grid">
      <div class="face-card" data-face="front">
       <div class="face-top"><strong>FRONT</strong><small>Vorne · +Z</small></div>
-      <div class="face-preview"><img id="preview-front" alt="Fronttextur"><span id="empty-front">Noch kein Frontfoto</span></div>
-      <div class="face-actions"><label class="upload-button" for="file-front">＋ FOTO WÄHLEN</label><input id="file-front" type="file" accept="image/*"><button class="clear-face" data-clear="front" title="Foto entfernen">×</button></div>
+      <div class="face-preview" id="previewBox-front"><img id="preview-front" alt="Fronttextur"><span id="empty-front">Frontfoto wählen</span></div>
+      <div class="face-actions"><label class="upload-button" for="file-front">＋ FOTO WÄHLEN</label><input id="file-front" type="file" accept="image/*"><button data-pick="front">HINTERGRUND</button></div><div class="face-state" id="state-front">Noch kein Bild</div>
      </div>
      <div class="face-card" data-face="back">
       <div class="face-top"><strong>RÜCKSEITE</strong><small>Hinten · −Z</small></div>
-      <div class="face-preview"><img id="preview-back" alt="Rückseitentextur"><span id="empty-back">Noch kein Rückfoto</span></div>
-      <div class="face-actions"><label class="upload-button" for="file-back">＋ FOTO WÄHLEN</label><input id="file-back" type="file" accept="image/*"><button class="clear-face" data-clear="back" title="Foto entfernen">×</button></div>
+      <div class="face-preview" id="previewBox-back"><img id="preview-back" alt="Rückseitentextur"><span id="empty-back">Rückfoto wählen</span></div>
+      <div class="face-actions"><label class="upload-button" for="file-back">＋ FOTO WÄHLEN</label><input id="file-back" type="file" accept="image/*"><button data-pick="back">HINTERGRUND</button></div><div class="face-state" id="state-back">Noch kein Bild</div>
      </div>
      <div class="face-card" data-face="left">
       <div class="face-top"><strong>LINKE SEITE</strong><small>Links · −X</small></div>
-      <div class="face-preview"><img id="preview-left" alt="Linke Seitentextur"><span id="empty-left">Noch kein linkes Foto</span></div>
-      <div class="face-actions"><label class="upload-button" for="file-left">＋ FOTO WÄHLEN</label><input id="file-left" type="file" accept="image/*"><button class="clear-face" data-clear="left" title="Foto entfernen">×</button></div>
+      <div class="face-preview" id="previewBox-left"><img id="preview-left" alt="Linke Seitentextur"><span id="empty-left">Linkes Foto wählen</span></div>
+      <div class="face-actions"><label class="upload-button" for="file-left">＋ FOTO WÄHLEN</label><input id="file-left" type="file" accept="image/*"><button data-pick="left">HINTERGRUND</button></div><div class="face-state" id="state-left">Noch kein Bild</div>
      </div>
      <div class="face-card" data-face="right">
       <div class="face-top"><strong>RECHTE SEITE</strong><small>Rechts · +X</small></div>
-      <div class="face-preview"><img id="preview-right" alt="Rechte Seitentextur"><span id="empty-right">Noch kein rechtes Foto</span></div>
-      <div class="face-actions"><label class="upload-button" for="file-right">＋ FOTO WÄHLEN</label><input id="file-right" type="file" accept="image/*"><button class="clear-face" data-clear="right" title="Foto entfernen">×</button></div>
+      <div class="face-preview" id="previewBox-right"><img id="preview-right" alt="Rechte Seitentextur"><span id="empty-right">Rechtes Foto wählen</span></div>
+      <div class="face-actions"><label class="upload-button" for="file-right">＋ FOTO WÄHLEN</label><input id="file-right" type="file" accept="image/*"><button data-pick="right">HINTERGRUND</button></div><div class="face-state" id="state-right">Noch kein Bild</div>
      </div>
      <div class="face-card" data-face="top">
       <div class="face-top"><strong>DACH / OBEN</strong><small>Oben · +Y</small></div>
-      <div class="face-preview"><img id="preview-top" alt="Dachtextur"><span id="empty-top">Noch kein Dachfoto</span></div>
-      <div class="face-actions"><label class="upload-button" for="file-top">＋ FOTO WÄHLEN</label><input id="file-top" type="file" accept="image/*"><button class="clear-face" data-clear="top" title="Foto entfernen">×</button></div>
+      <div class="face-preview" id="previewBox-top"><img id="preview-top" alt="Dachtextur"><span id="empty-top">Dachfoto wählen</span></div>
+      <div class="face-actions"><label class="upload-button" for="file-top">＋ FOTO WÄHLEN</label><input id="file-top" type="file" accept="image/*"><button data-pick="top">HINTERGRUND</button></div><div class="face-state" id="state-top">Noch kein Bild</div>
      </div>
      <div class="face-card" data-face="bottom">
       <div class="face-top"><strong>BODEN / UNTEN</strong><small>Unten · −Y</small></div>
-      <div class="face-preview"><img id="preview-bottom" alt="Bodentextur"><span id="empty-bottom">Noch kein Bodenfoto</span></div>
-      <div class="face-actions"><label class="upload-button" for="file-bottom">＋ FOTO WÄHLEN</label><input id="file-bottom" type="file" accept="image/*"><button class="clear-face" data-clear="bottom" title="Foto entfernen">×</button></div>
+      <div class="face-preview" id="previewBox-bottom"><img id="preview-bottom" alt="Bodentextur"><span id="empty-bottom">Bodenfoto wählen</span></div>
+      <div class="face-actions"><label class="upload-button" for="file-bottom">＋ FOTO WÄHLEN</label><input id="file-bottom" type="file" accept="image/*"><button data-pick="bottom">HINTERGRUND</button></div><div class="face-state" id="state-bottom">Noch kein Bild</div>
      </div>
     </div>
-    <div class="summary">Die Zuordnung ist fest: Front = Vorderseite, Rückseite = hinten, links/rechts = Seiten, Dach = oben, Boden = unten. Das ist ein einfacher texturierter 3D-Blockout – keine automatische Rekonstruktion verdeckter Geometrie.</div>
+    <div class="controls">
+     <div class="field"><label for="tolerance">Hintergrund-Toleranz für Formerkennung</label><output id="toleranceOut">48</output></div>
+     <input id="tolerance" type="range" min="12" max="120" step="2" value="48">
+     <div class="action-row"><button id="analyzeBtn" class="primary" disabled>✦ FORM ERKENNEN & 3D GENERIEREN</button></div>
+     <div class="action-row"><button id="webpZipBtn" disabled>↓ ALLE 528×528 WEBP-TEXTUREN</button><button id="resetBtn">ZURÜCKSETZEN</button></div>
+     <div class="hint" style="margin-top:7px">Der Generator schneidet den Hintergrund rechnerisch aus und kombiniert die erkannten Silhouetten zu einem 3D-Volumen aus kleinen Low-Poly-Flächen.</div>
+    </div>
+    <div id="status" class="status">Bereit. Für die Formerkennung wird mindestens eine Frontansicht benötigt.</div>
+    <div class="stats">
+     <div class="stat"><small>Erkannte Seiten</small><b id="statFaces">0 / 6</b></div>
+     <div class="stat"><small>3D-Voxel</small><b id="statVoxels">–</b></div>
+     <div class="stat"><small>Texturformat</small><b>528² WEBP</b></div>
+    </div>
    </div>
   </section>
   <section class="panel">
-   <div class="panel-head"><strong>02 · LOW-POLY-VORSCHAU</strong><span class="hint">Drehen · Zoomen · Prüfen</span></div>
+   <div class="panel-head"><strong>02 · ERZEUGTES LOW-POLY-MODELL</strong><span id="modelState" class="hint">Noch nicht generiert</span></div>
    <canvas id="modelCanvas"></canvas>
-   <div class="viewer-foot"><span>Touch: mit einem Finger drehen, mit zwei Fingern zoomen</span><span id="textureInfo">PS1-Texturen · 1024 px max.</span></div>
+   <div class="viewer-foot"><span>Touch: drehen · zwei Finger: zoomen</span><span>PS1-Low-Poly · 6 Seiten</span></div>
    <div class="panel-body">
     <strong style="font-size:10px;letter-spacing:.8px">FORM & GRÖSSE</strong>
-    <div class="dimension-grid">
-     <div class="dimension"><label for="width">Breite</label><output id="widthOut">8,0 m</output><input id="width" type="range" min="2" max="30" step=".5" value="8"></div>
-     <div class="dimension"><label for="height">Höhe</label><output id="heightOut">6,0 m</output><input id="height" type="range" min="2" max="24" step=".5" value="6"></div>
-     <div class="dimension"><label for="depth">Tiefe</label><output id="depthOut">5,0 m</output><input id="depth" type="range" min="1" max="24" step=".5" value="5"></div>
+    <div class="stats" style="margin-top:8px">
+     <div class="stat"><small>Breite</small><b id="widthOut">8,0 m</b></div>
+     <div class="stat"><small>Höhe</small><b id="heightOut">6,0 m</b></div>
+     <div class="stat"><small>Tiefe</small><b id="depthOut">5,0 m</b></div>
     </div>
-    <div class="action-row">
-     <button id="resetViewBtn">ANSICHT ZURÜCKSETZEN</button>
-     <button id="exportGlbBtn" class="primary">↓ GLB EXPORTIEREN</button>
-     <button id="exportJsonBtn">JSON EXPORTIEREN</button>
+    <div class="controls">
+     <div class="field"><label for="width">Gebäudebreite</label><output id="widthVal">8,0 m</output></div><input id="width" type="range" min="2" max="30" step=".5" value="8">
+     <div class="field"><label for="height">Gebäudehöhe</label><output id="heightVal">6,0 m</output></div><input id="height" type="range" min="2" max="24" step=".5" value="6">
+     <div class="field"><label for="depth">Gebäudetiefe</label><output id="depthVal">5,0 m</output></div><input id="depth" type="range" min="1" max="24" step=".5" value="5">
+     <div class="action-row"><button id="rebuildBtn" disabled>FORM MIT NEUEN MASSEN BAUEN</button><button id="homeBtn">ANSICHT ZURÜCKSETZEN</button></div>
     </div>
-    <div id="status" class="status good">Bereit. Lade eine oder mehrere Gebäudeseiten hoch.</div>
-    <p id="exportStatus" class="hint">Der GLB-Export enthält den texturierten 3D-Block. Die JSON-Datei enthält Maße und die hochgeladenen Texturbilder.</p>
+    <div class="action-row"><button id="glbBtn" class="primary" disabled>↓ GLB EXPORTIEREN</button><button id="jsonBtn" disabled>JSON EXPORTIEREN</button></div>
+    <div id="exportStatus" class="hint" style="margin-top:8px">Der GLB enthält das erzeugte 3D-Volumen und die eingebetteten Ansichts-Texturen. Die separaten Texturen werden als WebP-Dateien exportiert.</div>
+    <div class="note">Hinweis: Die Formerkennung nutzt den mit dem Bildrand verbundenen Hintergrund. Einfarbige oder ruhige Hintergründe liefern die besten Ergebnisse. Mehr Ansichten verbessern die Form, ersetzen aber keine echte Photogrammetrie.</div>
    </div>
   </section>
  </div>
@@ -135,223 +148,355 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 
-const $ = id => document.getElementById(id);
-const faceNames = ['front','back','left','right','top','bottom'];
-const faceImages = Object.fromEntries(faceNames.map(name=>[name,null]));
-const faceImageObjects = Object.fromEntries(faceNames.map(name=>[name,null]));
-const renderer = new THREE.WebGLRenderer({canvas:$('modelCanvas'),antialias:false,alpha:false});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.setClearColor(0x0b100d,1);
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0b100d);
-scene.add(new THREE.HemisphereLight(0xdce9dc,0x293025,2.1));
-const sun = new THREE.DirectionalLight(0xffedcf,2.0);
-sun.position.set(-5,9,7);
-scene.add(sun);
-const camera = new THREE.PerspectiveCamera(42,1,.05,1000);
-camera.position.set(8,6,9);
-const controls = new OrbitControls(camera,renderer.domElement);
-controls.enableDamping = true;
-controls.target.set(0,3,0);
-scene.add(new THREE.GridHelper(32,32,0x40513f,0x263328));
-const buildingRoot = new THREE.Group();
-scene.add(buildingRoot);
-let currentMesh = null;
+const $=id=>document.getElementById(id);
+const faceNames=['front','back','left','right','top','bottom'];
+const faceData=Object.fromEntries(faceNames.map(name=>[name,null]));
+const ANALYSIS=96;
+const GRID=24;
+let pickFace=null;
+let occupancy=null;
+let voxelCount=0;
+let generated=false;
+let modelGroup=null;
 
-function resize(){
- const w=renderer.domElement.clientWidth||800;
- const h=renderer.domElement.clientHeight||500;
- renderer.setSize(w,h,false);
- camera.aspect=w/h;
- camera.updateProjectionMatrix();
-}
-new ResizeObserver(resize).observe(renderer.domElement);
-resize();
+const renderer=new THREE.WebGLRenderer({canvas:$('modelCanvas'),antialias:false,alpha:false});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.setClearColor(0x0b100d,1);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x0b100d);
+scene.add(new THREE.HemisphereLight(0xdce9dc,0x293025,2.1));
+const sun=new THREE.DirectionalLight(0xffedcf,2.0);sun.position.set(-5,9,7);scene.add(sun);
+const camera=new THREE.PerspectiveCamera(42,1,.05,1000);camera.position.set(8,6,9);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,3,0);
+scene.add(new THREE.GridHelper(32,32,0x40513f,0x263328));
+function resize(){const w=renderer.domElement.clientWidth||800,h=renderer.domElement.clientHeight||500;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+new ResizeObserver(resize).observe(renderer.domElement);resize();
 (function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)})();
 
-function say(message,good=true){
- $('status').textContent=message;
- $('status').className='status'+(good?' good':'');
-}
-function compressPhoto(file){
+function say(message,kind){$('status').textContent=message;$('status').className='status'+(kind?' '+kind:'');}
+function fmt(v){return Number(v).toFixed(1).replace('.',',')+' m';}
+function countFaces(){const count=faceNames.filter(n=>!!faceData[n]).length;$('faceCount').textContent=count+' / 6 Texturen';$('statFaces').textContent=count+' / 6';$('analyzeBtn').disabled=!faceData.front||count===0;$('webpZipBtn').disabled=count===0;}
+function makeSquareWebP(file){
  return new Promise((resolve,reject)=>{
-  const src=URL.createObjectURL(file);
-  const img=new Image();
+  const src=URL.createObjectURL(file),img=new Image();
   img.onload=()=>{
    try{
-    const scale=Math.min(1,1024/Math.max(img.naturalWidth,img.naturalHeight));
-    const canvas=document.createElement('canvas');
-    canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
-    canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+    const canvas=document.createElement('canvas');canvas.width=528;canvas.height=528;
     const ctx=canvas.getContext('2d',{alpha:false});
-    ctx.fillStyle='#252d27';
-    ctx.fillRect(0,0,canvas.width,canvas.height);
-    ctx.imageSmoothingEnabled=true;
-    ctx.imageSmoothingQuality='high';
-    ctx.drawImage(img,0,0,canvas.width,canvas.height);
-    const data=canvas.toDataURL('image/webp',.88);
+    ctx.fillStyle='#252d27';ctx.fillRect(0,0,528,528);
+    const scale=Math.min(496/img.width,496/img.height);
+    const w=img.width*scale,h=img.height*scale;
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+    ctx.drawImage(img,(528-w)/2,(528-h)/2,w,h);
+    const result=canvas.toDataURL('image/webp',.9);
     URL.revokeObjectURL(src);
-    resolve(data);
-   }catch(error){URL.revokeObjectURL(src);reject(error)}
+    if(!result.startsWith('data:image/webp'))throw new Error('Dieser Browser unterstützt den WebP-Export nicht.');
+    const squareImage=new Image();
+    squareImage.onload=()=>resolve({dataUrl:result,image:squareImage,width:528,height:528});
+    squareImage.onerror=()=>reject(new Error('WebP-Textur konnte nicht gelesen werden.'));
+    squareImage.src=result;
+   }catch(error){URL.revokeObjectURL(src);reject(error);}
   };
-  img.onerror=()=>{URL.revokeObjectURL(src);reject(new Error('Bild konnte nicht geöffnet werden.'))};
+  img.onerror=()=>{URL.revokeObjectURL(src);reject(new Error('Das Bild konnte nicht geladen werden.'))};
   img.src=src;
  });
 }
-function faceTexture(key,faceWidth,faceHeight){
- const img=faceImageObjects[key];
- if(!img)return null;
- const canvas=document.createElement('canvas');
- const ratio=Math.max(.15,Math.min(6,faceWidth/Math.max(.01,faceHeight)));
- const height=1024;
- const width=Math.max(128,Math.min(2048,Math.round(height*ratio)));
- canvas.width=width;
- canvas.height=height;
- const ctx=canvas.getContext('2d');
- ctx.fillStyle='#252d27';
- ctx.fillRect(0,0,width,height);
- const scale=Math.min(width/img.width,height/img.height);
- const drawW=img.width*scale;
- const drawH=img.height*scale;
- ctx.imageSmoothingEnabled=false;
- ctx.drawImage(img,(width-drawW)/2,(height-drawH)/2,drawW,drawH);
- const texture=new THREE.CanvasTexture(canvas);
- texture.colorSpace=THREE.SRGBColorSpace;
- texture.magFilter=THREE.NearestFilter;
- texture.minFilter=THREE.NearestFilter;
- texture.generateMipmaps=false;
- texture.needsUpdate=true;
- return texture;
-}
-function makeMaterial(key,w,h,color){
- const texture=faceImages[key]?faceTexture(key,w,h):null;
- return new THREE.MeshStandardMaterial({
-  color:texture?0xffffff:color,
-  map:texture||null,
-  roughness:1,
-  metalness:0,
-  flatShading:true
- });
-}
-function renderModel(){
- const width=Number($('width').value);
- const height=Number($('height').value);
- const depth=Number($('depth').value);
- for(const child of [...buildingRoot.children]){
-  buildingRoot.remove(child);
-  if(child.geometry)child.geometry.dispose();
-  if(child.material){
-   for(const material of Array.isArray(child.material)?child.material:[child.material]){
-    if(material.map)material.map.dispose();
-    material.dispose();
-   }
-  }
- }
- const materials=[
-  makeMaterial('right',depth,height,0x777e70),
-  makeMaterial('left',depth,height,0x656e63),
-  makeMaterial('top',width,depth,0x514b40),
-  makeMaterial('bottom',width,depth,0x42463e),
-  makeMaterial('front',width,height,0x99917d),
-  makeMaterial('back',width,height,0x777d70)
- ];
- const geometry=new THREE.BoxGeometry(width,height,depth,1,1,1);
- currentMesh=new THREE.Mesh(geometry,materials);
- currentMesh.position.y=height/2;
- currentMesh.name='SecretTales_Textured_LowPoly_Building';
- buildingRoot.add(currentMesh);
- $('widthOut').textContent=width.toFixed(1).replace('.',',')+' m';
- $('heightOut').textContent=height.toFixed(1).replace('.',',')+' m';
- $('depthOut').textContent=depth.toFixed(1).replace('.',',')+' m';
- $('faceCount').textContent=faceNames.filter(name=>faceImages[name]).length+' / 6 Texturen';
-}
-function cameraHome(){
- camera.position.set(8,6,9);
- controls.target.set(0,3,0);
- controls.update();
-}
-function updatePreview(name){
- const preview=$('preview-'+name);
- const empty=$('empty-'+name);
- if(faceImages[name]){
-  preview.src=faceImages[name];
-  preview.style.display='block';
-  empty.style.display='none';
+function setFacePreview(name){
+ const data=faceData[name],preview=$('preview-'+name),empty=$('empty-'+name),state=$('state-'+name);
+ if(data){
+  preview.src=data.dataUrl;preview.style.display='block';empty.style.display='none';
+  state.textContent=(data.maskValid?'Form erkannt':'Form nicht sicher erkannt')+' · 528 × 528 WebP';
  }else{
-  preview.removeAttribute('src');
-  preview.style.display='none';
-  empty.style.display='block';
+  preview.removeAttribute('src');preview.style.display='none';empty.style.display='block';state.textContent='Noch kein Bild';
  }
+}
+async function loadFace(name,file){
+ if(!file||!file.type.startsWith('image/'))return;
+ try{
+  const data=await makeSquareWebP(file);
+  data.fileName=file.name.replace(/\.[^.]+$/,'')+'-528x528.webp';
+  data.manualBackground=null;data.mask=null;data.maskValid=false;data.ratio=0;
+  faceData[name]=data;
+  detectMask(name);
+  setFacePreview(name);countFaces();
+  generated=false;$('modelState').textContent='Bilder aktualisiert – neu generieren';
+  $('glbBtn').disabled=true;$('jsonBtn').disabled=true;$('rebuildBtn').disabled=true;
+  say(name.toUpperCase()+': Bild wurde in ein 528 × 528 WebP umgewandelt und die Silhouette geprüft.','good');
+ }catch(error){say(error.message,'error');}
 }
 for(const name of faceNames){
  $('file-'+name).addEventListener('change',async event=>{
-  const file=event.target.files&&event.target.files[0];
-  if(!file)return;
-  if(!file.type.startsWith('image/')){say('Bitte eine Bilddatei auswählen.',false);return}
-  try{
-   const compressed=await compressPhoto(file);
-   const loadedImage=new Image();
-   loadedImage.src=compressed;
-   await loadedImage.decode();
-   faceImages[name]=compressed;
-   faceImageObjects[name]=loadedImage;
-   updatePreview(name);
-   renderModel();
-   say('Textur für '+name.toUpperCase()+' hinzugefügt und auf die passende 3D-Seite gelegt.');
-  }catch(error){say(error.message,false)}
-  event.target.value='';
+  const file=event.target.files&&event.target.files[0];if(file)await loadFace(name,file);event.target.value='';
  });
 }
-document.querySelectorAll('[data-clear]').forEach(button=>{
+function colorDistance(r,g,b,bg){return Math.sqrt((r-bg.r)*(r-bg.r)+(g-bg.g)*(g-bg.g)+(b-bg.b)*(b-bg.b));}
+function borderColor(data){
+ const canvas=document.createElement('canvas');canvas.width=ANALYSIS;canvas.height=ANALYSIS;
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(data.image,0,0,ANALYSIS,ANALYSIS);
+ const pixels=ctx.getImageData(0,0,ANALYSIS,ANALYSIS).data,hist=new Map();
+ const add=(x,y)=>{const i=(y*ANALYSIS+x)*4;const r=Math.round(pixels[i]/24)*24,g=Math.round(pixels[i+1]/24)*24,b=Math.round(pixels[i+2]/24)*24;const k=r+','+g+','+b;const entry=hist.get(k)||{r:0,g:0,b:0,n:0};entry.r+=pixels[i];entry.g+=pixels[i+1];entry.b+=pixels[i+2];entry.n++;hist.set(k,entry);};
+ const step=2;
+ for(let x=0;x<ANALYSIS;x+=step){add(x,0);add(x,ANALYSIS-1);}
+ for(let y=0;y<ANALYSIS;y+=step){add(0,y);add(ANALYSIS-1,y);}
+ let best=null;for(const entry of hist.values())if(!best||entry.n>best.n)best=entry;
+ return {canvas,pixels,bg:best?{r:best.r/best.n,g:best.g/best.n,b:best.b/best.n}:{r:255,g:255,b:255}};
+}
+function largestComponent(mask){
+ const seen=new Uint8Array(mask.length),queue=new Int32Array(mask.length);
+ let largest=null,best=0;
+ for(let i=0;i<mask.length;i++){
+  if(!mask[i]||seen[i])continue;
+  let head=0,tail=0;queue[tail++]=i;seen[i]=1;
+  while(head<tail){
+   const p=queue[head++],x=p%ANALYSIS,y=(p/ANALYSIS)|0;
+   const test=q=>{if(mask[q]&&!seen[q]){seen[q]=1;queue[tail++]=q;}};
+   if(x>0)test(p-1);if(x<ANALYSIS-1)test(p+1);if(y>0)test(p-ANALYSIS);if(y<ANALYSIS-1)test(p+ANALYSIS);
+  }
+  if(tail>best){best=tail;largest=queue.slice(0,tail);}
+ }
+ const output=new Uint8Array(mask.length);if(largest)for(const p of largest)output[p]=1;
+ return output;
+}
+function dilateMask(mask,radius){
+ const output=new Uint8Array(mask.length);
+ for(let y=0;y<ANALYSIS;y++)for(let x=0;x<ANALYSIS;x++){
+  const i=y*ANALYSIS+x;if(!mask[i])continue;
+  for(let dy=-radius;dy<=radius;dy++)for(let dx=-radius;dx<=radius;dx++){
+   if(dx*dx+dy*dy>radius*radius)continue;
+   const xx=x+dx,yy=y+dy;if(xx>=0&&yy>=0&&xx<ANALYSIS&&yy<ANALYSIS)output[yy*ANALYSIS+xx]=1;
+  }
+ }
+ return output;
+}
+function detectMask(name){
+ const data=faceData[name];if(!data)return;
+ const info=borderColor(data),tol=Number($('tolerance').value)||48;
+ let bg=info.bg;
+ if(data.manualBackground)bg=data.manualBackground;
+ const visited=new Uint8Array(ANALYSIS*ANALYSIS),queue=new Int32Array(ANALYSIS*ANALYSIS);
+ let head=0,tail=0;
+ const push=(x,y)=>{
+  const i=y*ANALYSIS+x;if(visited[i])return;
+  const p=i*4;
+  if(colorDistance(info.pixels[p],info.pixels[p+1],info.pixels[p+2],bg)>tol)return;
+  visited[i]=1;queue[tail++]=i;
+ };
+ for(let x=0;x<ANALYSIS;x++){push(x,0);push(x,ANALYSIS-1);}
+ for(let y=0;y<ANALYSIS;y++){push(0,y);push(ANALYSIS-1,y);}
+ while(head<tail){
+  const i=queue[head++],x=i%ANALYSIS,y=(i/ANALYSIS)|0;
+  if(x>0)push(x-1,y);if(x<ANALYSIS-1)push(x+1,y);if(y>0)push(x,y-1);if(y<ANALYSIS-1)push(x,y+1);
+ }
+ const foreground=new Uint8Array(visited.length);for(let i=0;i<visited.length;i++)if(!visited[i])foreground[i]=1;
+ const largest=largestComponent(foreground);
+ let area=0;for(const v of largest)area+=v;
+ data.ratio=area/largest.length;
+ data.maskValid=data.ratio>.025&&data.ratio<.94;
+ data.mask=data.maskValid?dilateMask(largest,2):new Uint8Array(largest.length).fill(1);
+}
+$('tolerance').addEventListener('input',()=>{
+ $('toleranceOut').textContent=$('tolerance').value;
+ for(const name of faceNames)if(faceData[name]){detectMask(name);setFacePreview(name);}
+ if(generated)say('Toleranz geändert. Bitte „Form erkennen & 3D generieren“ erneut ausführen.','warn');
+});
+document.querySelectorAll('[data-pick]').forEach(button=>{
  button.addEventListener('click',()=>{
-  const name=button.dataset.clear;
-  faceImages[name]=null;
-  faceImageObjects[name]=null;
-  updatePreview(name);
-  renderModel();
-  say('Textur für '+name.toUpperCase()+' entfernt.');
+  const name=button.dataset.pick;
+  if(!faceData[name]){say('Lade zuerst ein Bild für '+name.toUpperCase()+' hoch.','warn');return;}
+  pickFace=name;
+  say('Hintergrund-Auswahl für '+name.toUpperCase()+': Tippe jetzt im Bild direkt auf den Hintergrund.','warn');
  });
 });
-['width','height','depth'].forEach(id=>$(id).addEventListener('input',renderModel));
-$('resetViewBtn').addEventListener('click',cameraHome);
-$('exportGlbBtn').addEventListener('click',()=>{
- $('exportStatus').textContent='Erstelle GLB mit eingebetteten Texturen …';
- $('exportGlbBtn').disabled=true;
- new GLTFExporter().parse(buildingRoot,result=>{
+for(const name of faceNames){
+ $('previewBox-'+name).addEventListener('click',event=>{
+  if(pickFace!==name||!faceData[name])return;
+  const rect=event.currentTarget.getBoundingClientRect();
+  const x=Math.max(0,Math.min(527,Math.floor((event.clientX-rect.left)/rect.width*528)));
+  const y=Math.max(0,Math.min(527,Math.floor((event.clientY-rect.top)/rect.height*528)));
+  const canvas=document.createElement('canvas');canvas.width=528;canvas.height=528;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(faceData[name].image,0,0);
+  const p=ctx.getImageData(x,y,1,1).data;
+  faceData[name].manualBackground={r:p[0],g:p[1],b:p[2]};
+  pickFace=null;detectMask(name);setFacePreview(name);
+  say('Hintergrundfarbe für '+name.toUpperCase()+' übernommen. Erkannte Fläche: '+Math.round(faceData[name].ratio*100)+'%.','good');
+ });
+}
+function maskAt(name,u,v){
+ const data=faceData[name];if(!data||!data.mask)return true;
+ const x=Math.max(0,Math.min(ANALYSIS-1,Math.floor(u*ANALYSIS)));
+ const y=Math.max(0,Math.min(ANALYSIS-1,Math.floor(v*ANALYSIS)));
+ return !!data.mask[y*ANALYSIS+x];
+}
+function occupiedAt(px,py,pz){
+ const constraints=[];
+ if(faceData.front)constraints.push(maskAt('front',px,1-py));
+ if(faceData.back)constraints.push(maskAt('back',1-px,1-py));
+ if(faceData.left)constraints.push(maskAt('left',pz,1-py));
+ if(faceData.right)constraints.push(maskAt('right',1-pz,1-py));
+ if(faceData.top)constraints.push(maskAt('top',px,pz));
+ if(faceData.bottom)constraints.push(maskAt('bottom',px,1-pz));
+ return constraints.every(Boolean);
+}
+function gridIndex(x,y,z){return (y*GRID+z)*GRID+x;}
+function buildOccupancy(){
+ const grid=new Uint8Array(GRID*GRID*GRID);let count=0;
+ for(let y=0;y<GRID;y++)for(let z=0;z<GRID;z++)for(let x=0;x<GRID;x++){
+  if(occupiedAt((x+.5)/GRID,(y+.5)/GRID,(z+.5)/GRID)){grid[gridIndex(x,y,z)]=1;count++;}
+ }
+ if(count<12&&faceData.front){
+  for(let y=0;y<GRID;y++)for(let z=0;z<GRID;z++)for(let x=0;x<GRID;x++){
+   if(maskAt('front',(x+.5)/GRID,1-(y+.5)/GRID)){grid[gridIndex(x,y,z)]=1;count++;}
+  }
+  say('Die Seiten-Silhouetten passen nur teilweise zusammen. Für den Blockout wurde deshalb die Frontform als Volumen extrudiert; alle geladenen Fotos bleiben als Texturen erhalten.','warn');
+ }
+ return{grid,count};
+}
+const directions=['front','back','left','right','top','bottom'];
+const colors={front:0x99917d,back:0x777d70,left:0x727d72,right:0x858d87,top:0x514b40,bottom:0x42463e};
+function textureFor(name){
+ const data=faceData[name];if(!data)return null;
+ const texture=new THREE.Texture(data.image);
+ texture.colorSpace=THREE.SRGBColorSpace;
+ texture.magFilter=THREE.NearestFilter;texture.minFilter=THREE.NearestFilter;
+ texture.generateMipmaps=false;texture.needsUpdate=true;
+ return texture;
+}
+function pointUV(direction,p){
+ const px=p.x,pY=p.y,pz=p.z;
+ if(direction==='front')return [px,pY];
+ if(direction==='back')return [1-px,pY];
+ if(direction==='left')return [pz,pY];
+ if(direction==='right')return [1-pz,pY];
+ if(direction==='top')return [px,1-pz];
+ return [px,pz];
+}
+function addFaceQuad(bucket,direction,points){
+ const base=bucket.positions.length/3;
+ for(const p of points){
+  bucket.positions.push(p.x,p.y,p.z);
+  const uv=pointUV(direction,p);bucket.uvs.push(uv[0],uv[1]);
+ }
+ bucket.indices.push(base,base+1,base+2,base,base+2,base+3);
+}
+function createVoxelModel(){
+ if(modelGroup){
+  scene.remove(modelGroup);
+  modelGroup.traverse(o=>{
+   if(!o.isMesh)return;
+   o.geometry.dispose();
+   const mats=Array.isArray(o.material)?o.material:[o.material];
+   mats.forEach(m=>{if(m.map)m.map.dispose();m.dispose();});
+  });
+ }
+ const width=Number($('width').value),height=Number($('height').value),depth=Number($('depth').value);
+ const size={x:width/GRID,y:height/GRID,z:depth/GRID};
+ const buckets=Object.fromEntries(directions.map(d=>[d,{positions:[],uvs:[],indices:[]}]));
+ const inside=(x,y,z)=>x>=0&&y>=0&&z>=0&&x<GRID&&y<GRID&&z<GRID&&occupancy[gridIndex(x,y,z)]===1;
+ for(let y=0;y<GRID;y++)for(let z=0;z<GRID;z++)for(let x=0;x<GRID;x++){
+  if(!inside(x,y,z))continue;
+  const x0=x*size.x-width/2,x1=(x+1)*size.x-width/2;
+  const y0=y*size.y,y1=(y+1)*size.y;
+  const z0=z*size.z-depth/2,z1=(z+1)*size.z-depth/2;
+  if(!inside(x,y,z+1))addFaceQuad(buckets.front,'front',[{x:x/GRID,y:y/GRID,z:(z+1)/GRID},{x:(x+1)/GRID,y:y/GRID,z:(z+1)/GRID},{x:(x+1)/GRID,y:(y+1)/GRID,z:(z+1)/GRID},{x:x/GRID,y:(y+1)/GRID,z:(z+1)/GRID}].map((p,i)=>[{x:x0,y:y0,z:z1},{x:x1,y:y0,z:z1},{x:x1,y:y1,z:z1},{x:x0,y:y1,z:z1}][i]));
+  if(!inside(x,y,z-1))addFaceQuad(buckets.back,'back',[{x:x1/width+0.5,y:y0/height,z:z0/depth+0.5},{x:x0/width+0.5,y:y0/height,z:z0/depth+0.5},{x:x0/width+0.5,y:y1/height,z:z0/depth+0.5},{x:x1/width+0.5,y:y1/height,z:z0/depth+0.5}].map((p,i)=>[{x:x1,y:y0,z:z0},{x:x0,y:y0,z:z0},{x:x0,y:y1,z:z0},{x:x1,y:y1,z:z0}][i]));
+  if(!inside(x-1,y,z))addFaceQuad(buckets.left,'left',[{x:0,y:y/GRID,z:(z+1)/GRID},{x:0,y:y/GRID,z:z/GRID},{x:0,y:(y+1)/GRID,z:z/GRID},{x:0,y:(y+1)/GRID,z:(z+1)/GRID}].map((p,i)=>[{x:x0,y:y0,z:z1},{x:x0,y:y0,z:z0},{x:x0,y:y1,z:z0},{x:x0,y:y1,z:z1}][i]));
+  if(!inside(x+1,y,z))addFaceQuad(buckets.right,'right',[{x:1,y:y/GRID,z:z/GRID},{x:1,y:y/GRID,z:(z+1)/GRID},{x:1,y:(y+1)/GRID,z:(z+1)/GRID},{x:1,y:(y+1)/GRID,z:z/GRID}].map((p,i)=>[{x:x1,y:y0,z:z0},{x:x1,y:y0,z:z1},{x:x1,y:y1,z:z1},{x:x1,y:y1,z:z0}][i]));
+  if(!inside(x,y+1,z))addFaceQuad(buckets.top,'top',[{x:x/GRID,y:1,z:z/GRID},{x:(x+1)/GRID,y:1,z:z/GRID},{x:(x+1)/GRID,y:1,z:(z+1)/GRID},{x:x/GRID,y:1,z:(z+1)/GRID}].map((p,i)=>[{x:x0,y:y1,z:z0},{x:x1,y:y1,z:z0},{x:x1,y:y1,z:z1},{x:x0,y:y1,z:z1}][i]));
+  if(!inside(x,y-1,z))addFaceQuad(buckets.bottom,'bottom',[{x:x/GRID,y:0,z:(z+1)/GRID},{x:(x+1)/GRID,y:0,z:(z+1)/GRID},{x:(x+1)/GRID,y:0,z:z/GRID},{x:x/GRID,y:0,z:z/GRID}].map((p,i)=>[{x:x0,y:y0,z:z1},{x:x1,y:y0,z:z1},{x:x1,y:y0,z:z0},{x:x0,y:y0,z:z0}][i]));
+ }
+ const group=new THREE.Group();group.name='Secret_Tales_Six_View_LowPoly_Building';
+ let facePolygons=0;
+ for(const direction of directions){
+  const b=buckets[direction];if(!b.indices.length)continue;
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(b.positions,3));
+  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(b.uvs,2));
+  geometry.setIndex(b.indices);geometry.computeVertexNormals();
+  const texture=textureFor(direction);
+  const material=new THREE.MeshStandardMaterial({color:texture?0xffffff:colors[direction],map:texture,roughness:1,metalness:0,flatShading:true,side:THREE.DoubleSide});
+  const mesh=new THREE.Mesh(geometry,material);mesh.name='Building_'+direction.toUpperCase()+'_Textured_Faces';mesh.userData.face=direction;group.add(mesh);
+  facePolygons+=b.indices.length/3;
+ }
+ modelGroup=group;scene.add(group);
+ const max=Math.max(width,height,depth);
+ controls.target.set(0,height/2,0);camera.position.set(width*.85,height*.7,Math.max(depth*1.7,max*1.7));camera.near=.01;camera.far=max*40;camera.updateProjectionMatrix();controls.update();
+ voxelCount=facePolygons/12;
+ $('statVoxels').textContent=String(Math.round(facePolygons/2));
+ $('widthOut').textContent=fmt(width);$('heightOut').textContent=fmt(height);$('depthOut').textContent=fmt(depth);
+ $('modelState').textContent='Form generiert · '+Math.round(facePolygons/2)+' Dreiecke';
+ generated=true;$('glbBtn').disabled=false;$('jsonBtn').disabled=false;$('rebuildBtn').disabled=false;
+ renderer.render(scene,camera);
+}
+async function recognizeAndBuild(){
+ if(!faceData.front){say('Bitte zuerst die Frontansicht hochladen.','warn');return;}
+ $('analyzeBtn').disabled=true;$('analyzeBtn').textContent='FORM WIRD ERKANNT …';
+ try{
+  for(const name of faceNames)if(faceData[name]){detectMask(name);setFacePreview(name);}
+  if(!faceData.front.maskValid){
+   say('Die Front-Silhouette konnte nicht sicher erkannt werden. Bitte bei FRONT auf HINTERGRUND tippen und anschließend den Hintergrund im Foto auswählen.','error');
+   return;
+  }
+  const projections=faceNames.filter(name=>faceData[name]&&faceData[name].maskValid);
+  occupancy=buildOccupancy().grid;
+  if(!occupancy.some(v=>v)){say('Aus den Ansichten konnte keine gemeinsame Gebäudeform gebildet werden. Prüfe die Hintergrundauswahl und erhöhe die Toleranz.','error');return;}
+  createVoxelModel();
+  const skipped=faceNames.filter(name=>faceData[name]&&!faceData[name].maskValid);
+  say('Form erkannt: '+projections.length+' Ansichten wurden für die Geometrie verwendet. Low-Poly-Modell mit '+Math.round(facePolygonsFallback())+' Dreiecken aufgebaut.'+(skipped.length?' Nicht sicher erkannte Ansichten bleiben als Texturen verfügbar: '+skipped.join(', '):''),'good');
+ }catch(error){say('Formerkennung fehlgeschlagen: '+error.message,'error');}
+ finally{$('analyzeBtn').disabled=!faceData.front;$('analyzeBtn').textContent='✦ FORM ERKENNEN & 3D GENERIEREN';}
+}
+function facePolygonsFallback(){if(!modelGroup)return 0;let tris=0;modelGroup.traverse(o=>{if(o.isMesh)tris+=o.geometry.index?o.geometry.index.count/3:o.geometry.attributes.position.count/3;});return tris;}
+$('analyzeBtn').addEventListener('click',recognizeAndBuild);
+$('rebuildBtn').addEventListener('click',()=>{if(!occupancy)return;createVoxelModel();say('Das erkannte Low-Poly-Modell wurde mit den neuen Maßen neu aufgebaut.','good');});
+['width','height','depth'].forEach(id=>$(id).addEventListener('input',()=>{$(id+'Val').textContent=fmt($(id).value);}));
+$('homeBtn').addEventListener('click',()=>{camera.position.set(8,6,9);controls.target.set(0,3,0);controls.update();});
+$('resetBtn').addEventListener('click',()=>{
+ for(const name of faceNames){faceData[name]=null;setFacePreview(name);}
+ occupancy=null;generated=false;pickFace=null;
+ if(modelGroup){scene.remove(modelGroup);modelGroup.traverse(o=>{if(o.isMesh){o.geometry.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>{m.map&&m.map.dispose();m.dispose();});}});modelGroup=null;}
+ $('glbBtn').disabled=true;$('jsonBtn').disabled=true;$('rebuildBtn').disabled=true;$('statVoxels').textContent='–';$('modelState').textContent='Noch nicht generiert';
+ countFaces();say('Zurückgesetzt. Du kannst neue Gebäudefotos hochladen.','good');
+});
+$('webpZipBtn').addEventListener('click',async()=>{
+ if(!window.JSZip){say('ZIP-Bibliothek ist nicht verfügbar.','error');return;}
+ const zip=new JSZip();
+ for(const name of faceNames)if(faceData[name]){
+  const raw=faceData[name].dataUrl.split(',')[1];
+  zip.file(name+'-528x528.webp',raw,{base64:true});
+ }
+ try{
+  const blob=await zip.generateAsync({type:'blob'});const url=URL.createObjectURL(blob);const a=document.createElement('a');
+  a.href=url;a.download='secret-tales-building-textures-528x528-webp.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);
+  say('Alle vorhandenen 528 × 528 WebP-Texturen wurden als ZIP exportiert.','good');
+ }catch(error){say('WebP-ZIP-Export fehlgeschlagen: '+error.message,'error');}
+});
+$('glbBtn').addEventListener('click',()=>{
+ if(!modelGroup)return;
+ $('exportStatus').textContent='Erstelle GLB mit eingebetteten Texturen …';$('glbBtn').disabled=true;
+ new GLTFExporter().parse(modelGroup,result=>{
   try{
-   const blob=new Blob([result],{type:'model/gltf-binary'});
-   const url=URL.createObjectURL(blob);
-   const link=document.createElement('a');
-   link.href=url;
-   link.download='secret-tales-low-building.glb';
-   link.click();
-   setTimeout(()=>URL.revokeObjectURL(url),4000);
-   $('exportStatus').textContent='GLB exportiert. Die hochgeladenen Texturen sind eingebettet.';
-  }catch(error){$('exportStatus').textContent='Export fehlgeschlagen: '+error.message}
-  $('exportGlbBtn').disabled=false;
- },error=>{
-  $('exportStatus').textContent='GLB-Export fehlgeschlagen: '+(error&&error.message?error.message:'Unbekannter Fehler');
-  $('exportGlbBtn').disabled=false;
- },{binary:true,onlyVisible:true});
+   const blob=new Blob([result],{type:'model/gltf-binary'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+   a.href=url;a.download='secret-tales-recognized-lowpoly-building.glb';a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);
+   $('exportStatus').textContent='GLB exportiert. Die verwendeten Seiten-Texturen sind im Modell eingebettet.';
+  }catch(error){$('exportStatus').textContent='GLB-Export fehlgeschlagen: '+error.message;}
+  $('glbBtn').disabled=false;
+ },error=>{$('exportStatus').textContent='GLB-Export fehlgeschlagen: '+(error&&error.message?error.message:'Unbekannter Fehler');$('glbBtn').disabled=false;},{binary:true,onlyVisible:true});
 });
-$('exportJsonBtn').addEventListener('click',()=>{
- const data={
-  generator:'Secret Tales Low Building Studio',
-  version:1,
+$('jsonBtn').addEventListener('click',()=>{
+ if(!occupancy)return;
+ const payload={
+  generator:'Secret Tales Low Building Studio',version:2,
   dimensions:{width:Number($('width').value),height:Number($('height').value),depth:Number($('depth').value)},
-  textures:faceImages
+  voxelResolution:{x:GRID,y:GRID,z:GRID},occupancy:Array.from(occupancy),
+  imageFormat:'image/webp',textureSize:{width:528,height:528},
+  faces:Object.fromEntries(faceNames.filter(n=>faceData[n]).map(n=>[n,{fileName:faceData[n].fileName,dataUrl:faceData[n].dataUrl,maskValid:faceData[n].maskValid,foregroundRatio:faceData[n].ratio}]))
  };
- const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
- const url=URL.createObjectURL(blob);
- const link=document.createElement('a');
- link.href=url;
- link.download='secret-tales-low-building.json';
- link.click();
- setTimeout(()=>URL.revokeObjectURL(url),4000);
- $('exportStatus').textContent='JSON exportiert. Die Texturbilder sind in der JSON-Datei enthalten.';
+ const blob=new Blob([JSON.stringify(payload)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='secret-tales-lowpoly-building.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);
+ $('exportStatus').textContent='JSON mit Formraster, Maßen und allen WebP-Texturen exportiert.';
 });
-renderModel();
+countFaces();$('toleranceOut').textContent=$('tolerance').value;
 </script>
 </body>
 </html>
