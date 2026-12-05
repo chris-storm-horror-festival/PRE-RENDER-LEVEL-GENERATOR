@@ -3,80 +3,157 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101510">
-<title>Secret Tales · Generator Hub</title>
+<meta name="theme-color" content="#050609">
+<title>PSX 1 Assets Generator (by Kristijan.s)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0d130f;--panel:#172019;--line:#35443a;--muted:#9ba99f;--text:#e7eee8;--green:#a4d16e}
+:root{color-scheme:dark;--bg:#030408;--panel:#0b1020;--line:#35496b;--txt:#f2f5ff;--muted:#a5b2ca;--yellow:#f3d34a;--red:#ed3348;--green:#45bd72;--blue:#3987e8}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#26372b 0%,#111912 42%,#0b100d 100%);color:var(--text);font:14px/1.5 system-ui,-apple-system,sans-serif}
-header{height:66px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;border-bottom:1px solid #2d3b31;background:#101711cc;backdrop-filter:blur(12px)}
-.brand{display:flex;align-items:center;gap:12px}.logo{width:36px;height:36px;background:var(--green);color:#152014;display:grid;place-items:center;font-weight:1000;border-radius:4px;font-size:15px}
-.brand small{display:block;color:#9eb36f;font-size:9px;letter-spacing:2px}.brand strong{font-size:13px;letter-spacing:1.2px}
-main{width:min(1120px,100%);padding:32px 18px 50px;margin:0 auto}
-.kicker{font-size:10px;color:#a8cd7a;letter-spacing:2.4px;font-weight:800}
-h1{font-size:clamp(28px,5vw,48px);line-height:1.05;letter-spacing:-1.3px;margin:10px 0 12px}
-.lead{max-width:760px;color:#b1beb5;font-size:13px;margin:0}
-.section-head{display:flex;justify-content:space-between;align-items:end;gap:12px;margin:30px 0 12px}
-.section-head strong{font-size:11px;letter-spacing:1.4px}.section-head span{font-size:10px;color:var(--muted)}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.card{position:relative;display:flex;flex-direction:column;min-height:220px;padding:17px;border:1px solid #3b4b3e;background:linear-gradient(145deg,#1b281f,#131b16 72%);border-radius:9px;overflow:hidden;text-decoration:none;color:var(--text);transition:transform .15s ease,border-color .15s ease,background .15s ease}
-.card:hover{transform:translateY(-2px);border-color:#9ac56a;background:linear-gradient(145deg,#243329,#17221a 72%)}
-.card:focus-visible{outline:2px solid var(--green);outline-offset:3px}
-.card-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.number{color:#9fc56e;font-size:10px;font-weight:900;letter-spacing:1.6px}
-.status{font-size:8px;letter-spacing:.8px;padding:5px 7px;border:1px solid #53634f;border-radius:3px;color:#bada98}
-.icon{font-size:30px;margin:20px 0 8px;line-height:1}
-h2{font-size:18px;margin:0 0 6px;letter-spacing:.1px}
-.desc{font-size:11px;color:#aebbb2;line-height:1.55;max-width:480px}
-.launch{margin-top:auto;padding-top:18px;color:var(--green);font-size:10px;font-weight:900;letter-spacing:1px}
-.card.featured{border-color:#728b52;background:linear-gradient(135deg,#263a29,#17251a)}
-.note{margin-top:16px;padding:12px 14px;border:1px solid #2f3c32;border-radius:6px;color:#9dad9f;font-size:10px;background:#11181299;line-height:1.6}
-footer{padding:0 20px 28px;text-align:center;color:#718075;font-size:9px;letter-spacing:.4px}
-@media(max-width:620px){header{height:58px;padding:0 12px}.brand strong{font-size:10px}main{padding:25px 11px 32px}.grid{grid-template-columns:1fr;gap:9px}.card{min-height:190px;padding:14px}.icon{margin:14px 0 7px}.section-head{margin-top:24px}.card:hover{transform:none}}
+html{background:var(--bg);scroll-behavior:smooth}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -10%,#1a2a4b 0%,#080d19 42%,#020306 78%);color:var(--txt);font:20px/1.2 'VT323',monospace}
+header{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 20px;background:rgba(3,4,8,.97);border-bottom:4px solid transparent;border-image:linear-gradient(90deg,var(--red) 0 25%,var(--yellow) 25% 50%,var(--green) 50% 75%,var(--blue) 75%) 1;box-shadow:0 7px 25px #000}
+.brand{display:flex;align-items:center;gap:13px;min-width:0}
+.brand-mark{width:38px;height:38px;display:grid;place-items:center;flex:none;background:var(--yellow);color:#10131a;border:2px solid #fff0a8;box-shadow:3px 3px 0 #000;font:11px 'Press Start 2P',monospace}
+.brand small{display:block;color:#a6badf;font:7px/1.8 'Press Start 2P',monospace;letter-spacing:.5px}
+.brand strong{display:block;color:#fff;font:9px/1.9 'Press Start 2P',monospace;white-space:normal}
+.header-tag{color:var(--yellow);font:7px/1.7 'Press Start 2P',monospace;border:1px solid #526b94;padding:8px 10px;white-space:nowrap}
+main{width:min(1180px,100%);margin:0 auto;padding:30px 18px 44px}
+.kicker{color:var(--yellow);font:8px/1.8 'Press Start 2P',monospace;letter-spacing:1px}
+h1,h2,h3{font-family:'Press Start 2P',monospace;text-transform:uppercase;letter-spacing:-.6px}
+h1{font-size:clamp(15px,3vw,23px);line-height:1.75;color:#fff;margin:12px 0}
+.lead{max-width:820px;color:#b9c8df;font-size:23px;margin:0}
+.section-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:32px 0 13px}
+.section-head strong{font:9px/1.8 'Press Start 2P',monospace;color:var(--yellow)}
+.section-head span{font-size:18px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.card{position:relative;display:flex;flex-direction:column;min-height:218px;min-width:0;padding:19px;text-decoration:none;color:var(--txt);background:linear-gradient(135deg,#192947,#080d18 76%);border:1px solid #536c98;box-shadow:5px 5px 0 #000,inset 0 0 0 2px #ffffff08;transition:transform .12s,border-color .12s}
+.card:hover{border-color:var(--yellow);transform:translate(-2px,-2px);box-shadow:7px 7px 0 #000}
+.card:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--yellow);outline-offset:3px}
+.card.featured{border-color:var(--yellow);background:linear-gradient(135deg,#29375a,#101a2d 80%)}
+.card-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.number{color:var(--yellow);font:7px/1.7 'Press Start 2P',monospace}
+.status{color:#c6d4ed;font:6px/1.6 'Press Start 2P',monospace;border:1px solid #536b94;padding:5px 6px}
+.icon{font-size:34px;margin:17px 0 8px;filter:drop-shadow(3px 3px 0 #000)}
+.card h2{color:#fff;font-size:10px;line-height:1.9;margin:0 0 8px}
+.desc{color:#b8c5dc;font-size:19px;line-height:1.18}
+.launch{margin-top:auto;padding-top:16px;color:var(--yellow);font:7px/1.8 'Press Start 2P',monospace}
+.note{margin-top:17px;padding:12px 14px;background:#10241b;border:1px solid #315a42;border-left:4px solid var(--green);color:#d9f3e2;font-size:18px;line-height:1.25}
+footer{padding:0 18px 30px;text-align:center;color:#8394b2;font:7px/2 'Press Start 2P',monospace}
+button{appearance:none;cursor:pointer;border:2px solid #526b94;background:#17243d;color:#eef3ff;padding:11px 13px;font:8px/1.8 'Press Start 2P',monospace;box-shadow:3px 3px 0 #000}
+button.primary{background:var(--yellow);border-color:#ffe98b;color:#111}
+button:hover{border-color:var(--yellow)}
+.overlay{display:none;position:fixed;inset:0;z-index:1000;align-items:center;justify-content:center;padding:14px;background:#000d;backdrop-filter:blur(7px)}
+.overlay.visible{display:flex}
+.dialog{width:min(100%,590px);max-height:min(90vh,850px);overflow:auto;background:linear-gradient(145deg,#111d34,#050811 78%);border:2px solid #536b94;box-shadow:0 0 0 5px #000,0 25px 80px #000;color:#f2f5ff}
+.dialog-top{display:flex;justify-content:space-between;gap:10px;padding:12px 15px;background:#05070d;border-bottom:4px solid transparent;border-image:linear-gradient(90deg,var(--red),var(--yellow),var(--green),var(--blue)) 1;font:7px/1.8 'Press Start 2P',monospace}
+.dialog-content{padding:clamp(18px,4vw,30px)}
+.dialog-mark{font:clamp(36px,11vw,62px)/1.2 'Press Start 2P',monospace;letter-spacing:-6px;color:#fff;text-shadow:4px 4px var(--blue),-3px -2px var(--red);margin:0 0 16px}
+.dialog-kicker{font:7px/1.7 'Press Start 2P',monospace;color:var(--yellow);margin-bottom:13px}
+.dialog h2{font-size:12px;line-height:1.9;margin:0 0 12px;color:#fff}
+.dialog p{color:#b8c5dc;font-size:21px;line-height:1.2;margin:9px 0}
+.dialog-meta{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0;padding:12px 0;border-top:1px solid #34496d;border-bottom:1px solid #34496d;color:#90a6c8;font:7px/1.7 'Press Start 2P',monospace}
+.dialog-meta b{display:block;margin-top:6px;color:var(--yellow);font-size:8px}
+.dialog-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.continue{grid-column:1/-1;width:100%;display:flex;justify-content:space-between;align-items:center;background:var(--yellow);color:#080b12;border-color:#fff0a8}
+.credits{display:none;margin:14px 0;padding:12px;background:#070d18;border:1px solid #35496b}
+.credits.visible{display:block}
+.credits h3{margin:0 0 9px;color:var(--yellow);font-size:8px;line-height:1.8}
+.credits p{font-size:18px;margin:5px 0}
+@media(max-width:680px){
+ header{padding:10px 11px}.brand-mark{width:32px;height:32px;font-size:9px}.brand small{font-size:6px}.brand strong{font-size:7px}.header-tag{font-size:6px;padding:6px}
+ main{padding:22px 10px 30px}.grid{grid-template-columns:1fr;gap:10px}.card{min-height:175px;padding:15px}.card h2{font-size:9px}.section-head{align-items:flex-start;flex-direction:column;margin-top:25px}.section-head strong{font-size:8px}
+ h1{font-size:14px}.lead{font-size:20px}.dialog-mark{letter-spacing:-4px}.dialog-actions{grid-template-columns:1fr}.continue{grid-column:auto}
+}
 </style>
 </head>
 <body>
 <header>
- <div class="brand"><div class="logo">ST</div><div><small>CHRIS STORM · DEVELOPMENT TOOLS</small><strong>SECRET TALES GENERATOR HUB</strong></div></div>
- <span style="font-size:9px;color:#9aaa9e;letter-spacing:1px">BETA</span>
+ <div class="brand"><div class="brand-mark">PSX</div><div><small>BY KRISTIJAN.S · DEVELOPMENT SUITE</small><strong>PSX 1 ASSETS GENERATOR</strong></div></div>
+ <span class="header-tag">V2 · BETA</span>
 </header>
 <main>
- <div class="kicker">SECRET TALES · WORKSHOP</div>
- <h1>Womit möchtest du<br>heute bauen?</h1>
- <p class="lead">Alle Secret-Tales-Generatoren an einem Ort. Starte den schnellen Textur-Blockout für Gebäude oder öffne die umfangreicheren Werkzeuge für detailliertere Modelle und Level.</p>
- <div class="section-head"><strong>GENERATOR AUSWÄHLEN</strong><span>Werkzeug anklicken, um es zu öffnen</span></div>
+ <div class="kicker">PLAYSTATION-STYLE ASSET WORKSHOP</div>
+ <h1>Was möchtest du heute erstellen?</h1>
+ <p class="lead">Ein gemeinsamer Werkzeugkasten für PS1-/PSX-Assets: Gebäude, Straßen, Oberflächen und Level-Bausteine. Wähle ein Studio und arbeite direkt im Browser – auf iPhone, iPad und Desktop.</p>
+ <div class="section-head"><strong>GENERATOR AUSWÄHLEN</strong><span>Werkzeug wählen, um es zu starten</span></div>
  <div class="grid">
-  <a class="card featured" href="./low-building-studio.html?v=2.4">
-   <div class="card-top"><span class="number">01 · NEU</span><span class="status">OHNE KI-KEY</span></div>
-   <div class="icon">▦</div>
-   <h2>Low-Version · Gebäude</h2>
-   <div class="desc">Sechs Ansichten hochladen, Gebäudesilhouetten automatisch erkennen und daraus ein voxelbasiertes Low-Poly-Volumen erzeugen. Alle Bilder werden als 528 × 528 WebP-Texturen exportiert. Mobil bedienbar, mit GLB-/JSON-Export.</div>
-   <div class="launch">LOW BUILDING STUDIO ÖFFNEN →</div>
+  <a class="card featured" href="./low-building-studio.html?v=20">
+   <div class="card-top"><span class="number">01 · BUILDING</span><span class="status">NO API KEY</span></div>
+   <div class="icon">▦</div><h2>LOW BUILDING STUDIO</h2>
+   <div class="desc">Gebäudefotos aus bis zu sechs Ansichten laden, die Frontkontur als Master-Geometrie erkennen und Front-, Seiten- und Rückseitentexturen auf das Modell legen. Mit Qualitätsstufen, Texturauflösung, Kantenregler und GLB-/JSON-Export.</div>
+   <div class="launch">BUILDING STUDIO STARTEN →</div>
   </a>
-  <a class="card" href="./building-lab.html?v=0.6">
-   <div class="card-top"><span class="number">02 · ADVANCED</span><span class="status">MULTI-VIEW</span></div>
-   <div class="icon">⬡</div>
-   <h2>Low-Poly Building Lab</h2>
-   <div class="desc">Der umfangreichere Gebäudegenerator mit Silhouetten-Erkennung, mehreren Ansichten, Bauteil-Analyse, Dach- und Fassadenelementen sowie OBJ-/GLB-Export.</div>
+  <a class="card" href="https://chris-storm-horror-festival.github.io/Psx-Generation-/" target="_blank" rel="noopener">
+   <div class="card-top"><span class="number">02 · ROAD GENERATOR</span><span class="status">V2 · MAP + 3D</span></div>
+   <div class="icon">🛣️</div><h2>ROAD GENERATOR V2</h2>
+   <div class="desc">Gebiet auf der Karte markieren, Straßendaten über OpenStreetMap importieren, 3D-Fahrbahnen erzeugen und Terrain, Wald- und Gebäude-Beta-Werkzeuge nutzen. Export als OBJ, JSON und PSX-Straßentextur.</div>
+   <div class="launch">ROAD GENERATOR V2 ÖFFNEN →</div>
+  </a>
+  <a class="card" href="./building-lab.html?v=2.5">
+   <div class="card-top"><span class="number">03 · ADVANCED BUILDING</span><span class="status">MULTI-VIEW</span></div>
+   <div class="icon">⬡</div><h2>BUILDING LAB</h2>
+   <div class="desc">Erweiterter Multi-View-Gebäudegenerator mit Silhouetten- und Bauteilanalyse, Dach- und Fassadenwerkzeugen sowie OBJ-/GLB-Export.</div>
    <div class="launch">BUILDING LAB ÖFFNEN →</div>
   </a>
-  <a class="card" href="./chatgpt-building-studio.html">
-   <div class="card-top"><span class="number">03 · KI-STUDIO</span><span class="status">CHATGPT</span></div>
-   <div class="icon">✦</div>
-   <h2>ChatGPT Building Studio</h2>
-   <div class="desc">Gebäudefoto durch GPT analysieren lassen, eine 3D-Spezifikation erzeugen und Form, Fenster, Dach und Details per Chat verändern. Der gehostete Modus benötigt eine gültige OpenAI-API-Verbindung.</div>
-   <div class="launch">CHATGPT STUDIO ÖFFNEN →</div>
+  <a class="card" href="./chatgpt-building-studio.html?v=2.1">
+   <div class="card-top"><span class="number">04 · AI BUILDING</span><span class="status">OPTIONAL API</span></div>
+   <div class="icon">✦</div><h2>CHATGPT BUILDING STUDIO</h2>
+   <div class="desc">Gebäudefoto analysieren lassen und Dach, Fenster, Türen und weitere sichtbare Bauteile über einen Chat bearbeiten. Der gehostete KI-Modus benötigt eine gültige API-Verbindung.</div>
+   <div class="launch">AI BUILDING STUDIO ÖFFNEN →</div>
   </a>
-  <a class="card" href="./pre-render-editor.html">
-   <div class="card-top"><span class="number">04 · LEVEL EDITOR</span><span class="status">PSX WORKSHOP</span></div>
-   <div class="icon">▧</div>
-   <h2>PSX Pre-Render Level Editor</h2>
-   <div class="desc">Der große Secret-Tales-Editor für PS1-Level, Szenen, 3D-Objekte, Texturen und Pre-Render-Arbeiten. Enthält die bereits integrierten Editor-Werkzeuge.</div>
+  <a class="card" href="./pre-render-editor.html?v=2.0">
+   <div class="card-top"><span class="number">05 · LEVEL WORKSHOP</span><span class="status">PSX EDITOR</span></div>
+   <div class="icon">▧</div><h2>PSX PRE-RENDER LEVEL EDITOR</h2>
+   <div class="desc">Der umfangreichere Editor für Szenen, 3D-Einzelobjekte, Texturen, Pre-Render-Arbeiten und exportierbare Level-Bausteine.</div>
    <div class="launch">LEVEL EDITOR ÖFFNEN →</div>
   </a>
  </div>
- <div class="note"><strong style="color:#cbd9c5">Tipp:</strong> Für den schnellen Gebäudebau zuerst die Low-Version verwenden. Dort werden die Fotos ohne KI direkt als Texturen auf die sechs Seiten eines einfachen 3D-Blocks gelegt. Die komplexeren Generatoren bleiben separat erhalten.</div>
+ <div class="note"><strong>WORKFLOW-TIPP:</strong> Gebäude im Low Building Studio erstellen, Straßen und Gelände mit Road Generator V2 anlegen und die exportierten Assets anschließend im PSX Pre-Render Level Editor zusammensetzen.</div>
 </main>
-<footer>SECRET TALES · CHRIS STORM · GENERATOR HUB</footer>
+<footer>PSX 1 ASSETS GENERATOR · BY KRISTIJAN.S · V2 · 2026</footer>
+
+<div class="overlay" id="welcomeOverlay" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+ <div class="dialog">
+  <div class="dialog-top"><span>PSX 1 ASSETS GENERATOR</span><span style="color:#f3d34a">● ● ●</span></div>
+  <div class="dialog-content">
+   <div class="dialog-mark">PSX 1</div>
+   <div class="dialog-kicker">WELCOME / SYSTEM START</div>
+   <h2 id="welcomeTitle">Willkommen im PSX Asset Workshop!</h2>
+   <p>Schön, dass du da bist. Der PSX 1 Assets Generator ist eine Sammlung von Browser-Werkzeugen, mit denen du Gebäude, Straßen, Texturen und weitere 3D-Bausteine im Stil der ersten PlayStation erstellen kannst.</p>
+   <p>Wähle im Menü den Building Generator, den Road Generator V2 oder den Level Editor. Die Werkzeuge sind für Desktop und mobile Geräte ausgelegt. Einige Funktionen sind experimentell oder benötigen eine externe Verbindung.</p>
+   <div class="dialog-meta"><span>CREATOR<b>KRISTIJAN.S</b></span><span>VERSION<b>V2 · BETA</b></span><span>YEAR<b>2026</b></span></div>
+   <div class="dialog-actions">
+    <button class="continue" id="continueButton">START / WEITER <span>▶</span></button>
+    <button id="creditsButton">CREDITS ANZEIGEN</button>
+   </div>
+   <div class="credits" id="creditsPanel">
+    <h3>CREDITS / DEVELOPMENT</h3>
+    <p><b>Konzept, Design & Entwicklung:</b> Kristijan.s</p>
+    <p><b>Road data:</b> © OpenStreetMap contributors</p>
+    <p><b>Map imagery:</b> Esri World Imagery (im Road Generator mit Quellenhinweis)</p>
+    <p><b>Web libraries:</b> Three.js, Leaflet, JSZip</p>
+    <p><b>Project:</b> PSX 1 Assets Generator · Independent PSX asset tools</p>
+   </div>
+   <p style="font-size:16px;text-align:center;color:#7689aa;margin-top:14px">INDEPENDENT FAN-MADE TOOL · NOT AFFILIATED WITH SONY</p>
+  </div>
+ </div>
+</div>
+<script>
+(()=>{
+ const overlay=document.getElementById('welcomeOverlay');
+ const key='psx1-assets-generator-v2-welcome';
+ const credits=document.getElementById('creditsPanel');
+ if(!localStorage.getItem(key))overlay.classList.add('visible');
+ document.getElementById('continueButton').addEventListener('click',()=>{
+  localStorage.setItem(key,'1');overlay.classList.remove('visible');
+ });
+ document.getElementById('creditsButton').addEventListener('click',()=>{
+  credits.classList.toggle('visible');
+  document.getElementById('creditsButton').textContent=credits.classList.contains('visible')?'CREDITS AUSBLENDEN':'CREDITS ANZEIGEN';
+ });
+})();
+</script>
 </body>
 </html>
