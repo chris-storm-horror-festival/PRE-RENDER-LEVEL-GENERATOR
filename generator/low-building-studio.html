@@ -151,7 +151,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
    <div class="panel-body" style="padding-top:8px;padding-bottom:8px">
     <div class="field"><label for="edgeRefinement">KANTENVERBESSERUNG & OBERFLÄCHEN-GLÄTTUNG</label><output id="edgeRefinementValue">55 %</output></div>
     <input id="edgeRefinement" type="range" min="0" max="100" step="1" value="55" style="width:100%">
-    <div class="hint">Links: flache, leichte Flächen. Rechts: feinere Dreiecksunterteilung und dezentes Relief. Seitenfotos werden ausschließlich auf die vorhandenen linken/rechten Seitenflächen der Front-Geometrie gelegt und über die gesamte Seitenhöhe abgebildet. Ohne Dach- oder Bodenfoto bleiben diese Flächen neutral und erhalten keine Ersatztextur.</div>
+    <div class="hint">Links: flache, leichte Flächen. Rechts: feinere Dreiecksunterteilung und dezentes Relief. Seitenfotos werden auf die vollständige linke/rechte Seitenkontur einschließlich Sockel gelegt. Leicht schräge und stufige Außenkanten werden toleranter erkannt. Dach und Boden bleiben neutral, solange kein eigenes Foto hochgeladen ist.</div>
    </div>
    <div class="panel-body">
     <strong style="font-size:10px;letter-spacing:.8px">FORM & GRÖSSE</strong>
@@ -737,7 +737,7 @@ function createUnifiedBuildingMesh(frontInfo,width,height,depth){
  for(let i=0;i<points.length;i++){const p=points[i],q=points[(i+1)%points.length];contourArea+=p[0]*q[1]-q[0]*p[1];}
  const orientation=contourArea>=0?1:-1;
  const minX=Math.min(...points.map(p=>p[0])),maxX=Math.max(...points.map(p=>p[0]));
- const edgeTolerance=Math.max(.04,width*.055);
+ const edgeTolerance=Math.max(.10,width*.12);
  const divisionsAlong=Math.max(8,Math.min(40,Math.round(8+EDGE_REFINEMENT*.28)));
  const divisionsDepth=Math.max(4,Math.min(20,Math.round(4+EDGE_REFINEMENT*.16)));
  const reliefStrength=(EDGE_REFINEMENT/100)*.045;
@@ -745,18 +745,18 @@ function createUnifiedBuildingMesh(frontInfo,width,height,depth){
   const p=points[i],q=points[(i+1)%points.length];
   const dx=q[0]-p[0],dy=q[1]-p[1],midX=(p[0]+q[0])/2,midY=(p[1]+q[1])/2;
   const leftDistance=Math.abs(midX-minX),rightDistance=Math.abs(midX-maxX);
-  const atLeft=leftDistance<=edgeTolerance;
-  const atRight=rightDistance<=edgeTolerance;
   const isBottom=Math.max(p[1],q[1])<=Math.max(.04,height*.018);
-  const roofSlope=Math.abs(dy)>.045&&midY>height*.48;
-  const sideIsVertical=Math.abs(dy)>=Math.max(.02,Math.abs(dx)*.55);
+  const roofSlope=Math.abs(dy)>.045&&Math.abs(dx)>.04&&midY>height*.55;
+  const sideIsVertical=Math.abs(dy)>=Math.max(.015,Math.abs(dx)*.25);
   const hasSidePhoto=!!(faceData.left||faceData.right);
   let mat='wall';
-  // Side photos are assigned only to the actual left/right side-wall edges
-  // of the existing front-derived shell. The side image skins that surface;
-  // it never creates another plane or changes the model silhouette.
+  // The actual side boundary may be slightly slanted or stepped. A tolerant
+  // envelope catches the complete side wall down to the plinth, while roof
+  // and bottom edges stay untextured unless their own image was uploaded.
   if(isBottom&&faceData.bottom)mat='bottom';
+  else if(isBottom)mat='wall';
   else if(roofSlope&&faceData.top)mat='roof';
+  else if(roofSlope)mat='wall';
   else if(hasSidePhoto&&sideIsVertical&&leftDistance<=edgeTolerance)mat='left';
   else if(hasSidePhoto&&sideIsVertical&&rightDistance<=edgeTolerance)mat='right';
 
