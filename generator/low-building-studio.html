@@ -151,7 +151,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
    <div class="panel-body" style="padding-top:8px;padding-bottom:8px">
     <div class="field"><label for="edgeRefinement">KANTENVERBESSERUNG & OBERFLÄCHEN-GLÄTTUNG</label><output id="edgeRefinementValue">55 %</output></div>
     <input id="edgeRefinement" type="range" min="0" max="100" step="1" value="55" style="width:100%">
-    <div class="hint">Links: flache, leichte Flächen. Rechts: feinere Dreiecksunterteilung und dezentes, aus der Seiten-/Dachtextur abgeleitetes Relief. Die Textur liegt direkt auf der triangulierten Außenhaut.</div>
+    <div class="hint">Links: flache, leichte Flächen. Rechts: feinere Dreiecksunterteilung und dezentes Relief. Seitenfotos belegen jetzt die gesamte seitliche Außenkontur – auch schräge und untere Abschnitte – statt grauer Ersatzflächen.</div>
    </div>
    <div class="panel-body">
     <strong style="font-size:10px;letter-spacing:.8px">FORM & GRÖSSE</strong>
@@ -737,23 +737,25 @@ function createUnifiedBuildingMesh(frontInfo,width,height,depth){
  for(let i=0;i<points.length;i++){const p=points[i],q=points[(i+1)%points.length];contourArea+=p[0]*q[1]-q[0]*p[1];}
  const orientation=contourArea>=0?1:-1;
  const minX=Math.min(...points.map(p=>p[0])),maxX=Math.max(...points.map(p=>p[0]));
- const edgeTolerance=Math.max(.025,width*.012);
+ const edgeTolerance=Math.max(.04,width*.055);
  const divisionsAlong=Math.max(8,Math.min(40,Math.round(8+EDGE_REFINEMENT*.28)));
  const divisionsDepth=Math.max(4,Math.min(20,Math.round(4+EDGE_REFINEMENT*.16)));
  const reliefStrength=(EDGE_REFINEMENT/100)*.045;
  for(let i=0;i<points.length;i++){
   const p=points[i],q=points[(i+1)%points.length];
   const dx=q[0]-p[0],dy=q[1]-p[1],midX=(p[0]+q[0])/2,midY=(p[1]+q[1])/2;
-  const vertical=Math.abs(dx)<=Math.max(.025,width*.008);
-  const atLeft=Math.abs(midX-minX)<=edgeTolerance;
-  const atRight=Math.abs(midX-maxX)<=edgeTolerance;
+  const leftDistance=Math.abs(midX-minX),rightDistance=Math.abs(midX-maxX);
+  const atLeft=leftDistance<=edgeTolerance;
+  const atRight=rightDistance<=edgeTolerance;
   const isBottom=Math.max(p[1],q[1])<=Math.max(.04,height*.018);
   const roofSlope=Math.abs(dy)>.045&&midY>height*.48;
   let mat='wall';
-  if(vertical&&atLeft)mat='left';
-  else if(vertical&&atRight)mat='right';
-  else if(isBottom)mat='bottom';
+  // Side photos cover the complete outer side silhouette, not only perfectly vertical edges.
+  // This prevents slanted contour sections and lower facade sections from becoming grey.
+  if(isBottom)mat='bottom';
   else if(roofSlope)mat='roof';
+  else if(atLeft||atRight)mat=leftDistance<=rightDistance?'left':'right';
+  else mat=leftDistance<=rightDistance?'left':'right';
 
   const textureFace=mat==='roof'?'top':(mat==='left'||mat==='right'?mat:(mat==='bottom'?'bottom':null));
   const fallbackFace=textureFace&&faceData[textureFace]?textureFace:
