@@ -82,4 +82,4 @@ Vor dem ersten GPT-Aufruf muss im Railway-Service die Variable `OPENAI_API_KEY` 
 - Die OpenAI API wird separat vom ChatGPT-Abo abgerechnet. Der OpenAI API-Key muss aus einem OpenAI Platform-Projekt stammen.
 
 Standalone Studio:
-`https://chris-storm-horror-festival.github.io/PRE-RENDER-LEVEL-GENERATOR/mesh-ai-studio.html`
+`https://chris-storm-horror-festival.github.io/PRE-RENDER-LEVEL-GENERATOR/chatgpt-building-studio.html`
