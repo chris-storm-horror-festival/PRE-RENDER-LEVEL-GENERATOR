@@ -151,7 +151,7 @@ input[type=range]{width:100%;accent-color:var(--green)}
    <div class="panel-body" style="padding-top:8px;padding-bottom:8px">
     <div class="field"><label for="edgeRefinement">KANTENVERBESSERUNG & OBERFLÄCHEN-GLÄTTUNG</label><output id="edgeRefinementValue">55 %</output></div>
     <input id="edgeRefinement" type="range" min="0" max="100" step="1" value="55" style="width:100%">
-    <div class="hint">Links: flache, leichte Flächen. Rechts: feinere Dreiecksunterteilung und dezentes Relief. Seitenfotos belegen jetzt die gesamte seitliche Außenkontur – auch schräge und untere Abschnitte – statt grauer Ersatzflächen.</div>
+    <div class="hint">Links: flache, leichte Flächen. Rechts: feinere Dreiecksunterteilung und dezentes Relief. Alle Konturabschnitte erhalten eine Bildtextur: Seitenfotos werden für linke/rechte Kanten genutzt, fehlende Dach-/Bodenfotos erhalten eine vorhandene Textur als Fallback statt grauer Flächen.</div>
    </div>
    <div class="panel-body">
     <strong style="font-size:10px;letter-spacing:.8px">FORM & GRÖSSE</strong>
@@ -749,17 +749,17 @@ function createUnifiedBuildingMesh(frontInfo,width,height,depth){
   const atRight=rightDistance<=edgeTolerance;
   const isBottom=Math.max(p[1],q[1])<=Math.max(.04,height*.018);
   const roofSlope=Math.abs(dy)>.045&&midY>height*.48;
-  let mat='wall';
-  // Side photos cover the complete outer side silhouette, not only perfectly vertical edges.
-  // This prevents slanted contour sections and lower facade sections from becoming grey.
-  if(isBottom)mat='bottom';
-  else if(roofSlope)mat='roof';
-  else if(atLeft||atRight)mat=leftDistance<=rightDistance?'left':'right';
-  else mat=leftDistance<=rightDistance?'left':'right';
+  // Every perimeter segment receives an existing photographic material.
+  // Neutral grey wall material is never used as a side-surface fallback.
+  let mat=leftDistance<=rightDistance?'left':'right';
+  if(isBottom&&faceData.bottom)mat='bottom';
+  else if(roofSlope&&faceData.top)mat='roof';
 
-  const textureFace=mat==='roof'?'top':(mat==='left'||mat==='right'?mat:(mat==='bottom'?'bottom':null));
-  const fallbackFace=textureFace&&faceData[textureFace]?textureFace:
-   (textureFace==='left'&&faceData.right?'right':textureFace==='right'&&faceData.left?'left':textureFace);
+  const textureFace=mat==='roof'?'top':(mat==='bottom'?'bottom':mat);
+  const fallbackFace=faceData[textureFace]?textureFace:
+   (textureFace==='left'&&faceData.right?'right':
+    textureFace==='right'&&faceData.left?'left':
+    (textureFace==='roof'?'front':textureFace));
   const mirror=(mat==='right'&&!faceData.right&&!!faceData.left)||(mat==='left'&&!faceData.left&&!!faceData.right);
   const pUv=mat==='left'||mat==='right'
    ?textureUvForFace(fallbackFace,1,p[1]/height,mirror)
@@ -819,23 +819,24 @@ function createUnifiedBuildingMesh(frontInfo,width,height,depth){
  for(const group of groups)geometry.addGroup(group.start,group.count,group.materialIndex);
  geometry.computeVertexNormals();
  const frontTexture=faceTexture('front');
- const backTexture=faceTexture(backName,backName==='front');
- const leftTexture=faceTexture('left',!faceData.left&&!!faceData.right);
- const rightTexture=faceTexture('right',!faceData.right&&!!faceData.left);
- const roofTexture=faceTexture('top');
- const bottomTexture=faceTexture('bottom');
+ const backTexture=faceTexture(backName);
+ const leftTexture=faceTexture('left')||faceTexture('right')||frontTexture;
+ const rightTexture=faceTexture('right')||faceTexture('left')||frontTexture;
+ const roofTexture=faceTexture('top')||frontTexture;
+ const bottomTexture=faceTexture('bottom')||leftTexture;
  const materials=[
   new THREE.MeshBasicMaterial({map:frontTexture,side:THREE.DoubleSide}),
   new THREE.MeshBasicMaterial({map:backTexture,side:THREE.DoubleSide}),
-  new THREE.MeshBasicMaterial({map:leftTexture,color:leftTexture?0xffffff:0x777d76,side:THREE.DoubleSide}),
-  new THREE.MeshBasicMaterial({map:rightTexture,color:rightTexture?0xffffff:0x777d76,side:THREE.DoubleSide}),
-  new THREE.MeshBasicMaterial({map:roofTexture,color:roofTexture?0xffffff:0x454943,side:THREE.DoubleSide}),
-  new THREE.MeshBasicMaterial({map:bottomTexture,color:bottomTexture?0xffffff:0x55584f,side:THREE.DoubleSide}),
-  new THREE.MeshBasicMaterial({color:0x85877f,side:THREE.DoubleSide})
+  new THREE.MeshBasicMaterial({map:leftTexture,color:0xffffff,side:THREE.DoubleSide}),
+  new THREE.MeshBasicMaterial({map:rightTexture,color:0xffffff,side:THREE.DoubleSide}),
+  new THREE.MeshBasicMaterial({map:roofTexture,color:0xffffff,side:THREE.DoubleSide}),
+  new THREE.MeshBasicMaterial({map:bottomTexture,color:0xffffff,side:THREE.DoubleSide}),
+  new THREE.MeshBasicMaterial({map:leftTexture,color:0xffffff,side:THREE.DoubleSide})
  ];
  const mesh=new THREE.Mesh(geometry,materials);
  mesh.name='Secret_Tales_Single_Front_Master_Triangulated_Mesh';
  mesh.userData.geometrySource='front-contour-only';
+ mesh.userData.neutralWallFallback=false;
  mesh.userData.textureSources={front:'front',back:backName,left:faceData.left?'left':(faceData.right?'mirrored-right':'neutral'),right:faceData.right?'right':(faceData.left?'mirrored-left':'neutral'),roof:faceData.top?'top':'neutral',bottom:faceData.bottom?'bottom':'neutral'};
  return mesh;
 }
