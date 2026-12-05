@@ -371,10 +371,10 @@ function pointUV(direction,p){
  if(direction==='top')return [px,1-pz];
  return [px,pz];
 }
-function addFaceQuad(bucket,direction,points){
+function addFaceQuad(bucket,direction,points,width,height,depth){
  const base=bucket.positions.length/3;
  for(const p of points){
-  bucket.positions.push(p.x,p.y,p.z);
+  bucket.positions.push((p.x-.5)*width,p.y*height,(p.z-.5)*depth);
   const uv=pointUV(direction,p);bucket.uvs.push(uv[0],uv[1]);
  }
  bucket.indices.push(base,base+1,base+2,base,base+2,base+3);
@@ -395,15 +395,15 @@ function createVoxelModel(){
  const inside=(x,y,z)=>x>=0&&y>=0&&z>=0&&x<GRID&&y<GRID&&z<GRID&&occupancy[gridIndex(x,y,z)]===1;
  for(let y=0;y<GRID;y++)for(let z=0;z<GRID;z++)for(let x=0;x<GRID;x++){
   if(!inside(x,y,z))continue;
-  const x0=x*size.x-width/2,x1=(x+1)*size.x-width/2;
-  const y0=y*size.y,y1=(y+1)*size.y;
-  const z0=z*size.z-depth/2,z1=(z+1)*size.z-depth/2;
-  if(!inside(x,y,z+1))addFaceQuad(buckets.front,'front',[{x:x/GRID,y:y/GRID,z:(z+1)/GRID},{x:(x+1)/GRID,y:y/GRID,z:(z+1)/GRID},{x:(x+1)/GRID,y:(y+1)/GRID,z:(z+1)/GRID},{x:x/GRID,y:(y+1)/GRID,z:(z+1)/GRID}].map((p,i)=>[{x:x0,y:y0,z:z1},{x:x1,y:y0,z:z1},{x:x1,y:y1,z:z1},{x:x0,y:y1,z:z1}][i]));
-  if(!inside(x,y,z-1))addFaceQuad(buckets.back,'back',[{x:x1/width+0.5,y:y0/height,z:z0/depth+0.5},{x:x0/width+0.5,y:y0/height,z:z0/depth+0.5},{x:x0/width+0.5,y:y1/height,z:z0/depth+0.5},{x:x1/width+0.5,y:y1/height,z:z0/depth+0.5}].map((p,i)=>[{x:x1,y:y0,z:z0},{x:x0,y:y0,z:z0},{x:x0,y:y1,z:z0},{x:x1,y:y1,z:z0}][i]));
-  if(!inside(x-1,y,z))addFaceQuad(buckets.left,'left',[{x:0,y:y/GRID,z:(z+1)/GRID},{x:0,y:y/GRID,z:z/GRID},{x:0,y:(y+1)/GRID,z:z/GRID},{x:0,y:(y+1)/GRID,z:(z+1)/GRID}].map((p,i)=>[{x:x0,y:y0,z:z1},{x:x0,y:y0,z:z0},{x:x0,y:y1,z:z0},{x:x0,y:y1,z:z1}][i]));
-  if(!inside(x+1,y,z))addFaceQuad(buckets.right,'right',[{x:1,y:y/GRID,z:z/GRID},{x:1,y:y/GRID,z:(z+1)/GRID},{x:1,y:(y+1)/GRID,z:(z+1)/GRID},{x:1,y:(y+1)/GRID,z:z/GRID}].map((p,i)=>[{x:x1,y:y0,z:z0},{x:x1,y:y0,z:z1},{x:x1,y:y1,z:z1},{x:x1,y:y1,z:z0}][i]));
-  if(!inside(x,y+1,z))addFaceQuad(buckets.top,'top',[{x:x/GRID,y:1,z:z/GRID},{x:(x+1)/GRID,y:1,z:z/GRID},{x:(x+1)/GRID,y:1,z:(z+1)/GRID},{x:x/GRID,y:1,z:(z+1)/GRID}].map((p,i)=>[{x:x0,y:y1,z:z0},{x:x1,y:y1,z:z0},{x:x1,y:y1,z:z1},{x:x0,y:y1,z:z1}][i]));
-  if(!inside(x,y-1,z))addFaceQuad(buckets.bottom,'bottom',[{x:x/GRID,y:0,z:(z+1)/GRID},{x:(x+1)/GRID,y:0,z:(z+1)/GRID},{x:(x+1)/GRID,y:0,z:z/GRID},{x:x/GRID,y:0,z:z/GRID}].map((p,i)=>[{x:x0,y:y0,z:z1},{x:x1,y:y0,z:z1},{x:x1,y:y0,z:z0},{x:x0,y:y0,z:z0}][i]));
+  const x0=x/GRID,x1=(x+1)/GRID;
+  const y0=y/GRID,y1=(y+1)/GRID;
+  const z0=z/GRID,z1=(z+1)/GRID;
+  if(!inside(x,y,z+1))addFaceQuad(buckets.front,'front',[{x:x0,y:y0,z:z1},{x:x1,y:y0,z:z1},{x:x1,y:y1,z:z1},{x:x0,y:y1,z:z1}],width,height,depth);
+  if(!inside(x,y,z-1))addFaceQuad(buckets.back,'back',[{x:x1,y:y0,z:z0},{x:x0,y:y0,z:z0},{x:x0,y:y1,z:z0},{x:x1,y:y1,z:z0}],width,height,depth);
+  if(!inside(x-1,y,z))addFaceQuad(buckets.left,'left',[{x:x0,y:y0,z:z1},{x:x0,y:y0,z:z0},{x:x0,y:y1,z:z0},{x:x0,y:y1,z:z1}],width,height,depth);
+  if(!inside(x+1,y,z))addFaceQuad(buckets.right,'right',[{x:x1,y:y0,z:z0},{x:x1,y:y0,z:z1},{x:x1,y:y1,z:z1},{x:x1,y:y1,z:z0}],width,height,depth);
+  if(!inside(x,y+1,z))addFaceQuad(buckets.top,'top',[{x:x0,y:y1,z:z0},{x:x1,y:y1,z:z0},{x:x1,y:y1,z:z1},{x:x0,y:y1,z:z1}],width,height,depth);
+  if(!inside(x,y-1,z))addFaceQuad(buckets.bottom,'bottom',[{x:x0,y:y0,z:z1},{x:x1,y:y0,z:z1},{x:x1,y:y0,z:z0},{x:x0,y:y0,z:z0}],width,height,depth);
  }
  const group=new THREE.Group();group.name='Secret_Tales_Six_View_LowPoly_Building';
  let facePolygons=0;
@@ -421,8 +421,8 @@ function createVoxelModel(){
  modelGroup=group;scene.add(group);
  const max=Math.max(width,height,depth);
  controls.target.set(0,height/2,0);camera.position.set(width*.85,height*.7,Math.max(depth*1.7,max*1.7));camera.near=.01;camera.far=max*40;camera.updateProjectionMatrix();controls.update();
- voxelCount=facePolygons/12;
- $('statVoxels').textContent=String(Math.round(facePolygons/2));
+ voxelCount=occupancy.reduce((sum,value)=>sum+value,0);
+ $('statVoxels').textContent=String(voxelCount);
  $('widthOut').textContent=fmt(width);$('heightOut').textContent=fmt(height);$('depthOut').textContent=fmt(depth);
  $('modelState').textContent='Form generiert · '+Math.round(facePolygons/2)+' Dreiecke';
  generated=true;$('glbBtn').disabled=false;$('jsonBtn').disabled=false;$('rebuildBtn').disabled=false;
