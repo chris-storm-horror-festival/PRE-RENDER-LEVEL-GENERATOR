@@ -100,12 +100,15 @@ Hub: https://chris-storm-horror-festival.github.io/PRE-RENDER-LEVEL-GENERATOR/
 
 Zusätzlich gibt es `START-SECRET-TALES-MAC.command` und `local-chatgpt-bridge/server.mjs`. Dieser lokale Ablauf verwendet die Codex-CLI-Anmeldung mit einem ChatGPT-Konto, statt einen Platform-API-Key in Railway abzulegen. Er startet das Studio lokal auf `127.0.0.1:43171`. Das lokale Terminalfenster muss während der Nutzung geöffnet bleiben. Diese Anmeldung wird nicht an eine öffentliche GitHub-Pages-Seite weitergereicht.
 
-## Fahrzeug-Generator · Universal Asset Studio V38
+## Fahrzeug-Generator · Universal Asset Studio V39
 
-Die Kachel **Auto erstellen** öffnet den Fahrzeugmodus im [Universal Asset Studio](https://chris-storm-horror-festival.github.io/Dead-Samurei/public/low-building-studio.html?v=38&mode=car). Der Quellcode des verlinkten Studios liegt in `Dead-Samurei/public/low-building-studio.html`.
+Die Kachel **Auto erstellen** öffnet den Fahrzeugmodus im [Universal Asset Studio](https://chris-storm-horror-festival.github.io/Dead-Samurei/public/low-building-studio.html?v=39&mode=car). Der Quellcode des verlinkten Studios liegt in `Dead-Samurei/public/low-building-studio.html`.
 
-1. Tippe unter **Beispiel starten** auf Limousine, Coupé oder Lieferwagen. Die Beispiele verwenden dieselbe Bildverarbeitung wie eigene Fotos. **Zurücksetzen** entfernt Bilder und Modell.
+1. Tippe unter **Beispiel starten** auf Limousine, Coupé, Kompakt oder Lieferwagen. Die Beispiele verwenden dieselbe Bildverarbeitung wie eigene Fotos. **Zurücksetzen** entfernt Bilder und Modell.
 2. Für ein eigenes Auto die Richtung der Front wählen und über **Seitenfoto wählen & bauen** ein möglichst gerades Foto mit transparentem oder einfarbigem Hintergrund laden. Das Studio erstellt das Modell sofort. Bei **Links** zeigt die Front nach rechts, bei **Rechts** nach links. Über **Spiegeln** lässt sich die Richtung wechseln.
 3. Bei Bedarf Front, Heck, Dach und Boden ergänzen. Eigene Fotos haben Vorrang vor den optionalen PSX-Texturen für fehlende Front und Heck. **Form erkennen & 3D generieren** startet die Berechnung.
-4. Die Raderkennung schätzt Achsen und Radius aus den sichtbaren Reifenkontakten. Bei Schatten oder verdeckten Reifen helfen die manuellen Regler. Die Fahrzeuglänge bestimmt den Maßstab. Die Höhe wird aus der Seite und die Breite aus Front oder Heck abgeleitet. Ohne Front oder Heck bleibt die eingestellte Breite erhalten. Maße prüfen und bei Bedarf neu aufbauen.
-5. GLB enthält das Modell mit Texturen und optional vier getrennten Radgruppen. JSON enthält das bearbeitbare Projekt. Fehlende Ansichten und exakte Abmessungen lassen sich aus einem einzelnen Bild nur annähern.
+4. Die Raderkennung schätzt Achsen und Radius aus den sichtbaren Reifenkontakten. **Felgen aus Seitenfoto** übernimmt die Felgen aus dem Bild. Bei unklaren Radpositionen verwendet das Studio zunächst Standardfelgen.
+5. Über **Räder im Foto ausrichten** unter dem Modell die Kreise auf die Radmitten ziehen oder die Achsen einzeln einstellen. Der Radius gilt für alle vier Räder. **Übernehmen** aktualisiert das Modell, **Automatik** startet die Erkennung erneut. Mit **Abbrechen** bleiben die bisherigen Werte erhalten.
+6. **GLB exportieren** speichert das Modell mit eingebetteten Texturen und optional vier getrennten Radgruppen. Gleiche Eckpunkte der Karosserie werden beim Export gemeinsam genutzt. JSON enthält das bearbeitbare Projekt samt Radkorrekturen.
+
+Die Fahrzeuglänge bestimmt den Maßstab. Die Höhe wird aus der Seite und die Breite aus Front oder Heck abgeleitet. Ohne Front oder Heck bleibt die eingestellte Breite erhalten. Fehlende Ansichten und exakte Abmessungen lassen sich aus einem einzelnen Bild nur annähern.
